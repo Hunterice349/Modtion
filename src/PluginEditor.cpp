@@ -1517,6 +1517,8 @@ void MODTIONAudioProcessorEditor::drawSpectrum(
     );
 
     g.setFont(8.0f);
+
+    g.drawText(
         "20 Hz",
         area.getX(),
         area.getBottom() + 1.0f,
