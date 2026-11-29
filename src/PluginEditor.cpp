@@ -724,18 +724,23 @@ MODTIONAudioProcessorEditor::MODTIONAudioProcessorEditor(
     {
         changeDisplayPage(1);
     };
-
     // --------------------------------------------------------
     // SCALE BUTTONS
     // --------------------------------------------------------
 
     scale50Button.setButtonText("50%");
-    scale75Button.setButtonText("75%");
+    scale60Button.setButtonText("60%");
+    scale70Button.setButtonText("70%");
+    scale80Button.setButtonText("80%");
+    scale90Button.setButtonText("90%");
     scale100Button.setButtonText("100%");
 
     for (auto* button : {
         &scale50Button,
-        &scale75Button,
+        &scale60Button,
+        &scale70Button,
+        &scale80Button,
+        &scale90Button,
         &scale100Button
     })
     {
@@ -767,9 +772,24 @@ MODTIONAudioProcessorEditor::MODTIONAudioProcessorEditor(
         setUiScale(0.5f);
     };
 
-    scale75Button.onClick = [this]()
+    scale60Button.onClick = [this]()
     {
-        setUiScale(0.75f);
+        setUiScale(0.6f);
+    };
+
+    scale70Button.onClick = [this]()
+    {
+        setUiScale(0.7f);
+    };
+
+    scale80Button.onClick = [this]()
+    {
+        setUiScale(0.8f);
+    };
+
+    scale90Button.onClick = [this]()
+    {
+        setUiScale(0.9f);
     };
 
     scale100Button.onClick = [this]()
@@ -1497,8 +1517,6 @@ void MODTIONAudioProcessorEditor::drawSpectrum(
     );
 
     g.setFont(8.0f);
-
-    g.drawText(
         "20 Hz",
         area.getX(),
         area.getBottom() + 1.0f,
@@ -1870,7 +1888,6 @@ void MODTIONAudioProcessorEditor::drawVU(
         juce::Justification::centred
     );
 }
-
 // ============================================================
 // RESIZED
 // ============================================================
@@ -1932,24 +1949,47 @@ void MODTIONAudioProcessorEditor::resized()
         scaled(48.0f)
     );
 
+    // Six UI scale buttons.
+
     scale50Button.setBounds(
-        scaled(760.0f),
+        scaled(650.0f),
         scaled(32.0f),
-        scaled(48.0f),
+        scaled(42.0f),
         scaled(25.0f)
     );
 
-    scale75Button.setBounds(
-        scaled(812.0f),
+    scale60Button.setBounds(
+        scaled(696.0f),
         scaled(32.0f),
-        scaled(48.0f),
+        scaled(42.0f),
+        scaled(25.0f)
+    );
+
+    scale70Button.setBounds(
+        scaled(742.0f),
+        scaled(32.0f),
+        scaled(42.0f),
+        scaled(25.0f)
+    );
+
+    scale80Button.setBounds(
+        scaled(788.0f),
+        scaled(32.0f),
+        scaled(42.0f),
+        scaled(25.0f)
+    );
+
+    scale90Button.setBounds(
+        scaled(834.0f),
+        scaled(32.0f),
+        scaled(42.0f),
         scaled(25.0f)
     );
 
     scale100Button.setBounds(
-        scaled(864.0f),
+        scaled(880.0f),
         scaled(32.0f),
-        scaled(58.0f),
+        scaled(48.0f),
         scaled(25.0f)
     );
 
