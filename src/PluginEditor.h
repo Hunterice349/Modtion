@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <JuceHeader.h>
@@ -78,7 +79,10 @@ private:
     juce::TextButton nextPageButton;
 
     juce::TextButton scale50Button;
-    juce::TextButton scale75Button;
+    juce::TextButton scale60Button;
+    juce::TextButton scale70Button;
+    juce::TextButton scale80Button;
+    juce::TextButton scale90Button;
     juce::TextButton scale100Button;
 
     std::unique_ptr<
@@ -96,6 +100,9 @@ private:
     DisplayPage currentPage = DisplayPage::Spectrum;
 
     float uiScale = 1.0f;
+
+    float displayPeakLeft = 0.0f;
+    float displayPeakRight = 0.0f;
 
     void timerCallback() override;
 
