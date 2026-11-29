@@ -1,0 +1,62 @@
+
+name: MODTION Windows VST3 Build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build MODTION VST3
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout MODTION
+        uses: actions/checkout@v4
+
+      - name: Checkout JUCE 8.0.4
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git "$env:GITHUB_WORKSPACE/JUCE"
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -S . -B build -A x64 "-DJUCE_PATH=$env:GITHUB_WORKSPACE/JUCE"
+
+      - name: Build VST3
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel
+
+      - name: Find VST3
+        id: find-plugin
+        shell: pwsh
+        run: |
+          $plugin = Get-ChildItem -Path "build" -Filter "MODTION.vst3" -Directory -Recurse |
+            Select-Object -First 1
+
+          if ($null -eq $plugin) {
+            Write-Error "MODTION.vst3 was not found."
+            exit 1
+          }
+
+          "plugin_path=$($plugin.FullName)" >> $env:GITHUB_OUTPUT
+
+          Write-Host "Found plugin: $($plugin.FullName)"
+
+      - name: Upload VST3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MODTION-Windows-x64-VST3
+          path: ${{ steps.find-plugin.outputs.plugin_path }}
+          if-no-files-found: error
+          retention-days: 14
