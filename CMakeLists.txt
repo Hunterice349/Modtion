@@ -33,7 +33,7 @@ juce_add_plugin(MODTION
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
-
+juce_generate_juce_header (MODTION)
 target_sources(MODTION
     PRIVATE
         src/PluginProcessor.cpp
