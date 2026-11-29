@@ -1,58 +1,53 @@
-name: Build MODTION VST3
+name: CI Build
 
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
-  workflow_dispatch:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
-  build-windows:
-    name: Build Windows x64 (VST3)
-    runs-on: windows-latest
+  build:
+    runs-on: windows-latest
 
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          submodules: false
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Clone JUCE 8.0.4
-        run: |
-          git clone https://github.com/juce-framework/JUCE.git
-          cd JUCE
-          git checkout 8.0.4
+      - name: Clone JUCE 8.0.4
+        run: |
+          git clone https://github.com/juce-framework/JUCE.git JUCE
+          cd JUCE
+          git checkout 8.0.4
+        shell: pwsh
 
-      - name: Configure CMake
-        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DJUCE_PATH="${{ github.workspace }}/JUCE" -DCMAKE_BUILD_TYPE=Release
+      - name: Configure CMake
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DJUCE_PATH="${{ github.workspace }}/JUCE"
+        shell: pwsh
 
-      - name: Build Release
-        run: cmake --build build --config Release --verbose
+      - name: Build
+        run: cmake --build build --config Release
 
-      - name: Locate and Package VST3
-        id: package_vst3
-        run: |
-          # Find the MODTION.vst3 directory
-          $vst3Dir = Get-ChildItem -Path build -Filter "MODTION.vst3" -Recurse -Directory | Select-Object -First 1 -ExpandProperty FullName
-         
-          if ($null -eq $vst3Dir) {
-            Write-Error "CRITICAL: MODTION.vst3 bundle not found in build directory!"
-            exit 1
-          }
-         
-          Write-Host "Found VST3 at: $vst3Dir"
-         
-          # Create a ZIP archive preserving the folder structure
-          $zipPath = Join-Path $env:TEMP "MODTION-Windows-x64-VST3.zip"
-          Compress-Archive -Path $vst3Dir -DestinationPath $zipPath -Force
-         
-          Write-Host "Created archive at: $zipPath"
-          echo "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
+      - name: Find VST3
+        id: find_vst3
+        run: |
+          $path = Get-ChildItem -Path build -Filter MODTION.vst3 -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if ($path) {
+            echo "vst3_path=$path" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Error "MODTION.vst3 not found"
+            exit 1
+          }
+        shell: pwsh
 
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MODTION-Windows-x64-VST3
-          path: ${{ steps.package_vst3.outputs.zip_path }}
-          if-no-files-found: error
+      - name: Package Artifact
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          Compress-Archive -Path "${{ steps.find_vst3.outputs.vst3_path }}" -DestinationPath dist/MODTION-Windows-x64.zip
+        shell: pwsh
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MODTION-Windows-x64
+          path: dist/MODTION-Windows-x64.zip
