@@ -1,51 +1,13 @@
-
-# Build directories
 build/
-cmake-build-*/
+bin/
+lib/
 out/
-
-# JUCE local checkout
-JUCE/
-
-# Visual Studio
-.vs/
-*.suo
-*.user
-*.VC.db
-*.VC.VC.opendb
-
-# Compiled files
-*.obj
-*.o
-*.a
-*.lib
-*.dll
-*.exe
-*.pdb
-*.ilk
-*.exp
-*.pch
-
-# Plugin builds
-*.vst3
-*.component
-*.app
-
-# CMake generated files
-CMakeCache.txt
-CMakeFiles/
-cmake_install.cmake
-Makefile
-
-# IDE files
-.idea/
-.vscode/
-
-# Operating system
+*.zip
 .DS_Store
 Thumbs.db
-desktop.ini
-
-# Logs
-*.log
-
+.vscode/
+.idea/
+*.user
+*.sln
+*.vcxproj
+JUCE/
