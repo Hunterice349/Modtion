@@ -3,33 +3,83 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 
+class MODTIONRotaryLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    void drawRotarySlider(
+        juce::Graphics& g,
+        int x,
+        int y,
+        int width,
+        int height,
+        float sliderPosProportional,
+        float rotaryStartAngle,
+        float rotaryEndAngle,
+        juce::Slider& slider
+    ) override;
+};
+
+class MODTIONFootswitchLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    void drawButtonBackground(
+        juce::Graphics& g,
+        juce::Button& button,
+        const juce::Colour& backgroundColour,
+        bool shouldDrawButtonAsHighlighted,
+        bool shouldDrawButtonAsDown
+    ) override;
+};
+
 class MODTIONAudioProcessorEditor
-    : public juce::AudioProcessorEditor
+    : public juce::AudioProcessorEditor,
+      private juce::Timer
 {
 public:
     explicit MODTIONAudioProcessorEditor(
         MODTIONAudioProcessor& processor
     );
 
-    ~MODTIONAudioProcessorEditor() override = default;
+    ~MODTIONAudioProcessorEditor() override;
 
     void paint(juce::Graphics& graphics) override;
-
     void resized() override;
 
 private:
+    static constexpr int designWidth = 1000;
+    static constexpr int designHeight = 760;
+
+    enum class DisplayPage
+    {
+        Spectrum,
+        Waveform,
+        Oscilloscope,
+        Modulation,
+        Routing,
+        VU
+    };
+
     MODTIONAudioProcessor& audioProcessor;
+
+    MODTIONRotaryLookAndFeel rotaryLookAndFeel;
+    MODTIONFootswitchLookAndFeel footswitchLookAndFeel;
+
+    juce::Slider driveSlider;
+    juce::Slider outputSlider;
 
     juce::Label titleLabel;
     juce::Label manufacturerLabel;
     juce::Label driveLabel;
     juce::Label outputLabel;
-    juce::Label statusLabel;
+    juce::Label bypassLabel;
 
-    juce::Slider driveSlider;
-    juce::Slider outputSlider;
+    juce::TextButton bypassButton;
+    juce::TextButton previousPageButton;
+    juce::TextButton nextPageButton;
 
-    juce::ToggleButton bypassButton;
+    juce::TextButton scale50Button;
+    juce::TextButton scale75Button;
+    juce::TextButton scale100Button;
 
     std::unique_ptr<
         juce::AudioProcessorValueTreeState::SliderAttachment
@@ -42,6 +92,57 @@ private:
     std::unique_ptr<
         juce::AudioProcessorValueTreeState::ButtonAttachment
     > bypassAttachment;
+
+    DisplayPage currentPage = DisplayPage::Spectrum;
+
+    float uiScale = 1.0f;
+
+    void timerCallback() override;
+
+    void setUiScale(float newScale);
+
+    void changeDisplayPage(int direction);
+
+    void drawDisplay(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area,
+        bool pedalEnabled
+    );
+
+    void drawDisplayContent(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawSpectrum(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawWaveform(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawOscilloscope(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawModulation(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawRouting(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawVU(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(
         MODTIONAudioProcessorEditor
