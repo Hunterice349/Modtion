@@ -1,23 +1,30 @@
+
 cmake_minimum_required(VERSION 3.22)
+
 project(MODTION VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Логика поиска JUCE: CMake Variable -> ENV -> Local Folder
+# JUCE path: CMake variable -> Environment variable -> Local folder
 if(NOT DEFINED JUCE_PATH)
     if(DEFINED ENV{JUCE_PATH})
-        set(JUCE_PATH $ENV{JUCE_PATH})
+        set(JUCE_PATH "$ENV{JUCE_PATH}")
     else()
         set(JUCE_PATH "${CMAKE_SOURCE_DIR}/JUCE")
     endif()
 endif()
 
 if(NOT EXISTS "${JUCE_PATH}/CMakeLists.txt")
-    message(FATAL_ERROR "JUCE not found at ${JUCE_PATH}. Please provide a valid JUCE path.")
+    message(FATAL_ERROR
+        "JUCE not found at ${JUCE_PATH}. Please provide a valid JUCE path."
+    )
 endif()
 
-add_subdirectory("${JUCE_PATH}" "${CMAKE_BINARY_DIR}/JUCE")
+add_subdirectory(
+    "${JUCE_PATH}"
+    "${CMAKE_BINARY_DIR}/JUCE"
+)
 
 juce_add_plugin(MODTION
     COMPANY_NAME "Hunterice Records"
@@ -33,7 +40,7 @@ juce_add_plugin(MODTION
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
-juce_generate_juce_header (MODTION)
+
 target_sources(MODTION
     PRIVATE
         src/PluginProcessor.cpp
@@ -58,4 +65,7 @@ target_link_libraries(MODTION
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
 )
-target_compile_definitions(MODTION
+
+juce_generate_juce_header(MODTION)
+
+
