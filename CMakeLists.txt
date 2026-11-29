@@ -42,7 +42,6 @@ target_sources(MODTION
         src/PluginEditor.h
 )
 
-target_compile_definitions(MODTION
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
