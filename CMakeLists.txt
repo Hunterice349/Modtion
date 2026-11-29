@@ -58,3 +58,4 @@ target_link_libraries(MODTION
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
 )
+target_compile_definitions(MODTION
