@@ -1,7 +1,7 @@
-
 #pragma once
 
 #include <JuceHeader.h>
+#include <atomic>
 
 class MODTIONAudioProcessor : public juce::AudioProcessor
 {
@@ -10,17 +10,10 @@ public:
 
     ~MODTIONAudioProcessor() override = default;
 
-    // AudioProcessor
-    void prepareToPlay(
-        double sampleRate,
-        int samplesPerBlock
-    ) override;
-
+    void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
 
-    bool isBusesLayoutSupported(
-        const BusesLayout& layouts
-    ) const override;
+    bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
 
     void processBlock(
         juce::AudioBuffer<float>& buffer,
@@ -28,7 +21,6 @@ public:
     ) override;
 
     juce::AudioProcessorEditor* createEditor() override;
-
     bool hasEditor() const override;
 
     const juce::String getName() const override;
@@ -43,6 +35,7 @@ public:
     int getCurrentProgram() override;
     void setCurrentProgram(int index) override;
     const juce::String getProgramName(int index) override;
+
     void changeProgramName(
         int index,
         const juce::String& newName
@@ -57,20 +50,27 @@ public:
         int sizeInBytes
     ) override;
 
-    // Parameter state
     juce::AudioProcessorValueTreeState apvts;
 
-private:
+    // Output peak meters. Safe to read from the editor thread.
+    float getOutputPeakLeft() const noexcept;
+    float getOutputPeakRight() const noexcept;
 
+    // UI preferences saved with the DAW project.
+    void setUiScale(float newScale) noexcept;
+    float getUiScale() const noexcept;
+
+    void setDisplayPage(int page) noexcept;
+    int getDisplayPage() const noexcept;
+
+private:
     static juce::AudioProcessorValueTreeState::ParameterLayout
     createParameterLayout();
 
-    // Parameter pointers
     std::atomic<float>* driveParam = nullptr;
     std::atomic<float>* outputParam = nullptr;
     std::atomic<float>* bypassParam = nullptr;
 
-    // Parameter smoothing
     juce::SmoothedValue<
         float,
         juce::ValueSmoothingTypes::Linear
@@ -81,8 +81,13 @@ private:
         juce::ValueSmoothingTypes::Linear
     > outputSmoother;
 
+    std::atomic<float> outputPeakLeft { 0.0f };
+    std::atomic<float> outputPeakRight { 0.0f };
+
+    std::atomic<float> savedUiScale { 1.0f };
+    std::atomic<int> savedDisplayPage { 0 };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(
         MODTIONAudioProcessor
     )
 };
-
