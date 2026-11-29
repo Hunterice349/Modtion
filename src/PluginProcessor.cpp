@@ -1,4 +1,3 @@
-
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
@@ -49,7 +48,7 @@ MODTIONAudioProcessor::createParameterLayout()
 
     layout.add(
         std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID{"DRIVE", 1},
+            juce::ParameterID { "DRIVE", 1 },
             "Drive",
             juce::NormalisableRange<float>(
                 0.0f,
@@ -62,7 +61,7 @@ MODTIONAudioProcessor::createParameterLayout()
 
     layout.add(
         std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID{"OUTPUT", 1},
+            juce::ParameterID { "OUTPUT", 1 },
             "Output",
             juce::NormalisableRange<float>(
                 0.0f,
@@ -75,7 +74,7 @@ MODTIONAudioProcessor::createParameterLayout()
 
     layout.add(
         std::make_unique<juce::AudioParameterBool>(
-            juce::ParameterID{"BYPASS", 1},
+            juce::ParameterID { "BYPASS", 1 },
             "Bypass",
             false
         )
@@ -120,6 +119,9 @@ void MODTIONAudioProcessor::prepareToPlay(
     outputSmoother.setCurrentAndTargetValue(
         juce::jlimit(0.0f, 1.0f, initialOutput)
     );
+
+    outputPeakLeft.store(0.0f);
+    outputPeakRight.store(0.0f);
 }
 
 // ==================================================
@@ -174,7 +176,6 @@ void MODTIONAudioProcessor::processBlock(
     const int numOutputChannels =
         getTotalNumOutputChannels();
 
-    // Clear unused output channels.
     for (
         int channel = numInputChannels;
         channel < numOutputChannels;
@@ -187,7 +188,6 @@ void MODTIONAudioProcessor::processBlock(
     if (numSamples <= 0)
         return;
 
-    // Read parameter targets.
     const float driveTarget =
         driveParam != nullptr
             ? driveParam->load()
@@ -200,9 +200,8 @@ void MODTIONAudioProcessor::processBlock(
 
     const bool bypass =
         bypassParam != nullptr
-            && bypassParam->load() >= 0.5f;
+        && bypassParam->load() >= 0.5f;
 
-    // Update smoothers.
     driveSmoother.setTargetValue(
         juce::jlimit(0.0f, 10.0f, driveTarget)
     );
@@ -211,11 +210,46 @@ void MODTIONAudioProcessor::processBlock(
         juce::jlimit(0.0f, 1.0f, outputTarget)
     );
 
-    // Transparent bypass.
+    // In bypass, measure the untouched signal.
     if (bypass)
-        return;
+    {
+        float leftPeak = 0.0f;
+        float rightPeak = 0.0f;
 
-    // Process audio.
+        for (int sample = 0; sample < numSamples; ++sample)
+        {
+            if (numInputChannels > 0)
+            {
+                const float value =
+                    buffer.getReadPointer(0)[sample];
+
+                if (std::isfinite(value))
+                    leftPeak = juce::jmax(leftPeak, std::abs(value));
+            }
+
+            if (numInputChannels > 1)
+            {
+                const float value =
+                    buffer.getReadPointer(1)[sample];
+
+                if (std::isfinite(value))
+                    rightPeak = juce::jmax(rightPeak, std::abs(value));
+            }
+            else
+            {
+                rightPeak = leftPeak;
+            }
+        }
+
+        outputPeakLeft.store(leftPeak);
+        outputPeakRight.store(rightPeak);
+
+        return;
+    }
+
+    float leftPeak = 0.0f;
+    float rightPeak = 0.0f;
+
     for (int sample = 0; sample < numSamples; ++sample)
     {
         const float currentDrive =
@@ -224,7 +258,6 @@ void MODTIONAudioProcessor::processBlock(
         const float currentOutput =
             outputSmoother.getNextValue();
 
-        // Drive controls the wet amount and saturation.
         const float wetAmount =
             juce::jlimit(
                 0.0f,
@@ -249,34 +282,90 @@ void MODTIONAudioProcessor::processBlock(
             const float dry =
                 channelData[sample];
 
-            // Prevent invalid floating-point values
-            // from entering the nonlinear processor.
             if (!std::isfinite(dry))
             {
                 channelData[sample] = 0.0f;
                 continue;
             }
 
-            // Soft saturation.
             const float wet =
                 std::tanh(dry * gainFactor);
 
-            // Dry/wet blend.
             const float mixed =
                 dry * (1.0f - wetAmount)
                 +
                 wet * wetAmount;
 
-            // Output level.
             const float processed =
                 mixed * currentOutput;
 
-            channelData[sample] =
+            const float safeOutput =
                 std::isfinite(processed)
                     ? processed
                     : 0.0f;
+
+            channelData[sample] = safeOutput;
+
+            if (channel == 0)
+                leftPeak = juce::jmax(
+                    leftPeak,
+                    std::abs(safeOutput)
+                );
+            else if (channel == 1)
+                rightPeak = juce::jmax(
+                    rightPeak,
+                    std::abs(safeOutput)
+                );
         }
     }
+
+    if (numInputChannels == 1)
+        rightPeak = leftPeak;
+
+    outputPeakLeft.store(leftPeak);
+    outputPeakRight.store(rightPeak);
+}
+
+// ==================================================
+// OUTPUT PEAK ACCESS
+// ==================================================
+
+float MODTIONAudioProcessor::getOutputPeakLeft() const noexcept
+{
+    return outputPeakLeft.load();
+}
+
+float MODTIONAudioProcessor::getOutputPeakRight() const noexcept
+{
+    return outputPeakRight.load();
+}
+
+// ==================================================
+// UI PREFERENCES
+// ==================================================
+
+void MODTIONAudioProcessor::setUiScale(float newScale) noexcept
+{
+    savedUiScale.store(
+        juce::jlimit(0.5f, 1.0f, newScale)
+    );
+}
+
+float MODTIONAudioProcessor::getUiScale() const noexcept
+{
+    return savedUiScale.load();
+}
+
+void MODTIONAudioProcessor::setDisplayPage(int page) noexcept
+{
+    savedDisplayPage.store(
+        juce::jlimit(0, 5, page)
+    );
+}
+
+int MODTIONAudioProcessor::getDisplayPage() const noexcept
+{
+    return savedDisplayPage.load();
 }
 
 // ==================================================
@@ -373,6 +462,16 @@ void MODTIONAudioProcessor::getStateInformation(
 
     if (xml != nullptr)
     {
+        xml->setAttribute(
+            "MODTION_UI_SCALE",
+            static_cast<double>(savedUiScale.load())
+        );
+
+        xml->setAttribute(
+            "MODTION_DISPLAY_PAGE",
+            savedDisplayPage.load()
+        );
+
         copyXmlToBinary(*xml, destData);
     }
 }
@@ -398,6 +497,30 @@ void MODTIONAudioProcessor::setStateInformation(
 
     if (!xml->hasTagName(apvts.state.getType().toString()))
         return;
+
+    const float restoredScale =
+        xml->hasAttribute("MODTION_UI_SCALE")
+            ? static_cast<float>(
+                xml->getDoubleAttribute(
+                    "MODTION_UI_SCALE",
+                    1.0
+                )
+            )
+            : 1.0f;
+
+    const int restoredPage =
+        xml->getIntAttribute(
+            "MODTION_DISPLAY_PAGE",
+            0
+        );
+
+    savedUiScale.store(
+        juce::jlimit(0.5f, 1.0f, restoredScale)
+    );
+
+    savedDisplayPage.store(
+        juce::jlimit(0, 5, restoredPage)
+    );
 
     const auto restoredState =
         juce::ValueTree::fromXml(*xml);
