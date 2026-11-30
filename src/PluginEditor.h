@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <JuceHeader.h>
@@ -101,8 +100,11 @@ private:
 
     float uiScale = 1.0f;
 
+    // VU meter fields
     float displayPeakLeft = 0.0f;
     float displayPeakRight = 0.0f;
+    float displayPeakMono = 0.0f;
+    double lastMeterUpdateMs = 0.0;
 
     void timerCallback() override;
 
