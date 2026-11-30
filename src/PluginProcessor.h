@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <JuceHeader.h>
@@ -52,11 +53,9 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    // Output peak meters. Safe to read from the editor thread.
     float getOutputPeakLeft() const noexcept;
     float getOutputPeakRight() const noexcept;
 
-    // UI preferences saved with the DAW project.
     void setUiScale(float newScale) noexcept;
     float getUiScale() const noexcept;
 
