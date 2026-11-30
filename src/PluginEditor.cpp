@@ -1,8 +1,5 @@
 #include "PluginEditor.h"
 #include <cmath>
-#include "PluginEditor.h"
-
-#include <cmath>
 
 // ============================================================
 // ROTARY KNOB LOOK AND FEEL
@@ -456,7 +453,32 @@ MODTIONAudioProcessorEditor::MODTIONAudioProcessorEditor(
     : juce::AudioProcessorEditor(&processor),
       audioProcessor(processor)
 {
-    setSize(designWidth, designHeight);
+    // Restore the saved UI scale.
+
+    const float restoredScale =
+        audioProcessor.getUiScale();
+
+    uiScale = std::isfinite(restoredScale)
+        ? juce::jlimit(0.5f, 1.0f, restoredScale)
+        : 1.0f;
+
+    // Restore the saved display page.
+
+    const int restoredPage =
+        audioProcessor.getDisplayPage();
+
+    currentPage = static_cast<DisplayPage>(
+        juce::jlimit(0, 5, restoredPage)
+    );
+
+    setSize(
+        juce::roundToInt(
+            static_cast<float>(designWidth) * uiScale
+        ),
+        juce::roundToInt(
+            static_cast<float>(designHeight) * uiScale
+        )
+    );
 
     setOpaque(true);
 
@@ -724,6 +746,7 @@ MODTIONAudioProcessorEditor::MODTIONAudioProcessorEditor(
     {
         changeDisplayPage(1);
     };
+
     // --------------------------------------------------------
     // SCALE BUTTONS
     // --------------------------------------------------------
@@ -874,6 +897,8 @@ void MODTIONAudioProcessorEditor::setUiScale(
         newScale
     );
 
+    audioProcessor.setUiScale(uiScale);
+
     setSize(
         juce::roundToInt(
             static_cast<float>(designWidth) * uiScale
@@ -905,6 +930,8 @@ void MODTIONAudioProcessorEditor::changeDisplayPage(
         pageIndex = 0;
 
     currentPage = static_cast<DisplayPage>(pageIndex);
+
+    audioProcessor.setDisplayPage(pageIndex);
 
     repaint();
 }
@@ -1890,6 +1917,7 @@ void MODTIONAudioProcessorEditor::drawVU(
         juce::Justification::centred
     );
 }
+
 // ============================================================
 // RESIZED
 // ============================================================
