@@ -137,9 +137,22 @@ namespace
             3.0f
         );
 
+        // --- ГЕОМЕТРИЯ ПРИБОРА (ИСПРАВЛЕНА ДЛЯ ВЫСОТЫ ~124px) ---
+
+        // 1. Центр оси стрелки.
+        // Коэффициент 0.70 обеспечивает гарантированный зазор >= 5 px
+        // между нижней точкой головки оси и верхней границей надписи.
         const float centreX = panel.getCentreX();
-        const float centreY = panel.getY() + panel.getHeight() * 0.82f;
-        const float radius = panel.getWidth() * 0.36f;
+        const float centreY = panel.getY() + panel.getHeight() * 0.70f;
+
+        // 2. Расчёт безопасного радиуса.
+        // Ограничение по ширине: половина ширины стекла минус отступ.
+        const float maxRadiusByWidth = (face.getWidth() * 0.5f) - 6.0f;
+
+        // Ограничение по высоте: расстояние от центра оси до верхнего края стекла.
+        const float maxRadiusByHeight = centreY - face.getY() - 6.0f;
+
+        const float radius = juce::jmin(maxRadiusByWidth, maxRadiusByHeight);
 
         const float startAngle = juce::MathConstants<float>::pi * 1.12f;
         const float endAngle   = juce::MathConstants<float>::pi * 1.88f;
@@ -178,9 +191,9 @@ namespace
             const bool major = (i % 5 == 0);
 
             const float innerRadius =
-                radius - (major ? 12.0f : 7.0f);
+                radius - (major ? 14.0f : 8.0f);
 
-            const float outerRadius = radius - 1.5f;
+            const float outerRadius = radius - 2.0f;
 
             const float x1 =
                 centreX + std::cos(angle) * innerRadius;
@@ -198,13 +211,13 @@ namespace
 
             g.drawLine(
                 x1, y1, x2, y2,
-                major ? 1.8f : 0.9f
+                major ? 2.0f : 1.0f
             );
         }
 
         // Scale labels.
         g.setColour(juce::Colour(0xff42270e));
-        g.setFont(juce::Font(8.0f, juce::Font::bold));
+        g.setFont(juce::Font(9.0f, juce::Font::bold));
 
         const juce::String scaleLabels[] = {
             "-20", "-10", "-7", "-5", "-3", "0", "+3"
@@ -218,7 +231,7 @@ namespace
             const float angle =
                 startAngle + proportion * (endAngle - startAngle);
 
-            const float labelRadius = radius - 22.0f;
+            const float labelRadius = radius - 26.0f;
 
             const float labelX =
                 centreX + std::cos(angle) * labelRadius;
@@ -229,10 +242,10 @@ namespace
             g.drawText(
                 scaleLabels[i],
                 juce::Rectangle<float>(
-                    labelX - 12.0f,
-                    labelY - 5.0f,
-                    24.0f,
-                    10.0f
+                    labelX - 14.0f,
+                    labelY - 6.0f,
+                    28.0f,
+                    12.0f
                 ),
                 juce::Justification::centred
             );
@@ -244,7 +257,7 @@ namespace
         const float needleAngle =
             startAngle + safeLevel * (endAngle - startAngle);
 
-        const float needleLength = radius - 17.0f;
+        const float needleLength = radius - 18.0f;
 
         const float needleX =
             centreX + std::cos(needleAngle) * needleLength;
@@ -252,8 +265,8 @@ namespace
         const float needleY =
             centreY + std::sin(needleAngle) * needleLength;
 
+        // Тень стрелки.
         g.setColour(juce::Colour(0x663b1c08));
-
         g.drawLine(
             centreX + 1.0f,
             centreY + 1.0f,
@@ -262,8 +275,8 @@ namespace
             3.0f
         );
 
+        // Стрелка.
         g.setColour(juce::Colour(0xff54230b));
-
         g.drawLine(
             centreX,
             centreY,
@@ -272,46 +285,49 @@ namespace
             2.0f
         );
 
-        // Needle pivot.
+        // Needle pivot (ось).
+        // Размер головки 12x12, центр в (centreX, centreY).
+        // Нижняя точка головки: centreY + 6.
         g.setColour(juce::Colour(0xff4b2c14));
-
         g.fillEllipse(
-            centreX - 5.0f,
-            centreY - 5.0f,
-            10.0f,
-            10.0f
+            centreX - 6.0f,
+            centreY - 6.0f,
+            12.0f,
+            12.0f
         );
 
         g.setColour(juce::Colour(0xffd6b36d));
-
         g.fillEllipse(
-            centreX - 2.2f,
-            centreY - 2.2f,
-            4.4f,
-            4.4f
+            centreX - 2.5f,
+            centreY - 2.5f,
+            5.0f,
+            5.0f
         );
 
-        // Channel and instrument marking.
+        // Верхняя надпись (канал).
         g.setColour(juce::Colour(0xff4a2a10));
-        g.setFont(juce::Font(9.0f, juce::Font::bold));
+        g.setFont(juce::Font(10.0f, juce::Font::bold));
 
         g.drawText(
             channel,
             panel.getX() + 5.0f,
-            panel.getY() + 4.0f,
+            panel.getY() + 6.0f,
             panel.getWidth() - 10.0f,
-            12.0f,
+            14.0f,
             juce::Justification::centred
         );
 
-        g.setFont(juce::Font(6.5f));
+        // Нижняя надпись "MODTION / VU".
+        // Размещена внутри янтарного стекла (face), с отступом 16px от нижнего края.
+        // Верхняя граница прямоугольника текста: face.getBottom() - 16.
+        g.setFont(juce::Font(7.5f, juce::Font::plain));
 
         g.drawText(
             "MODTION  /  VU",
-            panel.getX() + 5.0f,
-            panel.getBottom() - 13.0f,
-            panel.getWidth() - 10.0f,
-            9.0f,
+            face.getX() + 5.0f,
+            face.getBottom() - 16.0f,
+            face.getWidth() - 10.0f,
+            12.0f,
             juce::Justification::centred
         );
 
@@ -936,6 +952,50 @@ MODTIONAudioProcessorEditor::~MODTIONAudioProcessorEditor()
 
 void MODTIONAudioProcessorEditor::timerCallback()
 {
+    const double currentTimeMs = juce::Time::getMillisecondCounterHiRes();
+    const double dt = (lastMeterUpdateMs > 0.0)
+        ? (currentTimeMs - lastMeterUpdateMs)
+        : 0.0;
+
+    float rawLeft  = audioProcessor.getOutputPeakLeft();
+    float rawRight = audioProcessor.getOutputPeakRight();
+
+    if (!std::isfinite(rawLeft))  rawLeft  = 0.0f;
+    if (!std::isfinite(rawRight)) rawRight = 0.0f;
+    rawLeft  = juce::jmax(0.0f, rawLeft);
+    rawRight = juce::jmax(0.0f, rawRight);
+
+    float rawMax = juce::jmax(rawLeft, rawRight);
+
+    const auto normalizeLevel = [](float peak) -> float {
+        if (peak < 1e-6f) return 0.0f;
+        float db = 20.0f * std::log10(peak);
+        return juce::jlimit(0.0f, 1.0f, (db + 20.0f) / 23.0f);
+    };
+
+    const float targetMono = normalizeLevel(rawMax);
+
+    if (lastMeterUpdateMs == 0.0)
+    {
+        displayPeakMono = targetMono;
+    }
+    else
+    {
+        const float dtClamped = static_cast<float>(juce::jlimit(1.0, 100.0, dt));
+
+        const float tauAttack  = 60.0f;
+        const float tauRelease = 300.0f;
+
+        const auto smooth = [](float current, float target, float dtMs, float attackTau, float releaseTau) -> float {
+            const float tau = (target > current) ? attackTau : releaseTau;
+            const float alpha = 1.0f - std::exp(-dtMs / tau);
+            return current + alpha * (target - current);
+        };
+
+        displayPeakMono = smooth(displayPeakMono, targetMono, dtClamped, tauAttack, tauRelease);
+    }
+
+    lastMeterUpdateMs = currentTimeMs;
     repaint();
 }
 
@@ -1226,7 +1286,7 @@ void MODTIONAudioProcessorEditor::drawDisplayContent(
         "OSCILLOSCOPE",
         "MODULATION",
         "SIGNAL ROUTING",
-        "ANALOG VU METERS"
+        "ANALOG VU METER"
     };
 
     const int pageIndex = juce::jlimit(
@@ -1250,14 +1310,28 @@ void MODTIONAudioProcessorEditor::drawDisplayContent(
     g.setColour(juce::Colour(0xff78878c));
     g.setFont(juce::Font(8.0f));
 
-    g.drawText(
-        "VISUAL PREVIEW  /  NOT CONNECTED TO LIVE AUDIO",
-        area.getX() + 16.0f,
-        area.getBottom() - 17.0f,
-        area.getWidth() - 32.0f,
-        11.0f,
-        juce::Justification::centredRight
-    );
+    if (currentPage == DisplayPage::VU)
+    {
+        g.drawText(
+            "LIVE AUDIO / PEAK LEVEL",
+            area.getX() + 16.0f,
+            area.getBottom() - 17.0f,
+            area.getWidth() - 32.0f,
+            11.0f,
+            juce::Justification::centredRight
+        );
+    }
+    else
+    {
+        g.drawText(
+            "VISUAL PREVIEW  /  NOT CONNECTED TO LIVE AUDIO",
+            area.getX() + 16.0f,
+            area.getBottom() - 17.0f,
+            area.getWidth() - 32.0f,
+            11.0f,
+            juce::Justification::centredRight
+        );
+    }
 
     auto contentArea = area.reduced(18.0f, 35.0f);
     contentArea.removeFromBottom(17.0f);
@@ -1648,7 +1722,7 @@ void MODTIONAudioProcessorEditor::drawRouting(
 }
 
 // ============================================================
-// VU METER PAGE — VINTAGE AMBER ANALOG METERS
+// VU METER PAGE — SINGLE CENTRAL ANALOG METER
 // ============================================================
 
 void MODTIONAudioProcessorEditor::drawVU(
@@ -1656,41 +1730,20 @@ void MODTIONAudioProcessorEditor::drawVU(
     const juce::Rectangle<float>& area
 )
 {
-    const float gap = 12.0f;
-    const float meterWidth = (area.getWidth() - gap) * 0.5f;
+    const float meterWidth = area.getWidth() * 0.85f;
     const float meterHeight = area.getHeight() - 2.0f;
 
+    const float meterX = area.getX() + (area.getWidth() - meterWidth) * 0.5f;
     const float meterY = area.getY() + 1.0f;
 
-    const juce::Rectangle<float> leftMeter(
-        area.getX(),
+    const juce::Rectangle<float> centerMeter(
+        meterX,
         meterY,
         meterWidth,
         meterHeight
     );
 
-    const juce::Rectangle<float> rightMeter(
-        area.getX() + meterWidth + gap,
-        meterY,
-        meterWidth,
-        meterHeight
-    );
-
-    // Static visual preview only.
-    // These values are not connected to the audio processor yet.
-    drawAnalogMeter(
-        g,
-        leftMeter,
-        "LEFT  /  L",
-        0.57f
-    );
-
-    drawAnalogMeter(
-        g,
-        rightMeter,
-        "RIGHT  /  R",
-        0.63f
-    );
+    drawAnalogMeter(g, centerMeter, "", displayPeakMono);
 }
 
 // ============================================================
