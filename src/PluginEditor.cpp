@@ -1,4 +1,3 @@
-
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -131,10 +130,10 @@ namespace
 
         g.setGradientFill(reflection);
 
-        auto reflection = face;
-        
+        auto reflectionRect = face.withHeight(face.getHeight() * 0.34f);
+
         g.fillRoundedRectangle(
-            face.removeFromTop(face.getHeight() * 0.34f),
+            reflectionRect,
             3.0f
         );
 
