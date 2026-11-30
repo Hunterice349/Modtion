@@ -131,6 +131,8 @@ namespace
 
         g.setGradientFill(reflection);
 
+        auto reflection=face;
+        
         g.fillRoundedRectangle(
             face.removeFromTop(face.getHeight() * 0.34f),
             3.0f
