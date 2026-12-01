@@ -362,203 +362,210 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
 {
     juce::ignoreUnused(slider);
 
-    const float size = static_cast<float>(
-        juce::jmin(width, height)
-    );
-
-    const float radius = size * 0.37f;
+    // 1. Geometry Calculation
+    const float size = static_cast<float>(juce::jmin(width, height));
     const float centreX = static_cast<float>(x) + width * 0.5f;
-    const float centreY = static_cast<float>(y) + height * 0.43f;
+    const float centreY = static_cast<float>(y) + height * 0.5f;
+    
+    // Radii definitions
+    const float knobRadius = size * 0.38f;      // Main black body
+    const float rimRadius  = size * 0.46f;      // Static chrome ring
+    const float capRadius  = knobRadius * 0.35f;// Center cap (rotates with body)
 
-    const float angle =
-        rotaryStartAngle
-        + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
+    // 2. Safe handling of slider position
+    // Guard against NaN / Inf, then clamp to [0, 1]
+    float safeProportion = sliderPosProportional;
+    if (!std::isfinite(safeProportion))
+        safeProportion = 0.0f;
 
-    const auto outerBounds = juce::Rectangle<float>(
-        centreX - radius - 7.0f,
-        centreY - radius - 7.0f,
-        (radius + 7.0f) * 2.0f,
-        (radius + 7.0f) * 2.0f
-    );
+    const float clampedProportion = juce::jlimit(0.0f, 1.0f, safeProportion);
+    
+    // 3. Calculate Rotation Angle
+    // Direct mapping of slider proportion to JUCE rotary angle range.
+    // No additional angular compensation is applied.
+    const float totalAngleRange = rotaryEndAngle - rotaryStartAngle;
+    const float currentAngleRad =
+        rotaryStartAngle + (clampedProportion * totalAngleRange);
 
-    const auto knobBounds = juce::Rectangle<float>(
-        centreX - radius,
-        centreY - radius,
-        radius * 2.0f,
-        radius * 2.0f
-    );
-
-    g.setColour(juce::Colour(0xff050303));
-    g.fillEllipse(outerBounds.translated(0.0f, 5.0f));
-
-    juce::ColourGradient chromeGradient(
-        juce::Colour(0xfff0eeee),
-        centreX - radius,
-        centreY - radius,
-        juce::Colour(0xff555052),
-        centreX + radius,
-        centreY + radius,
-        false
-    );
-
-    chromeGradient.addColour(0.35, juce::Colour(0xffa9a4a4));
-    chromeGradient.addColour(0.65, juce::Colour(0xff777171));
-
-    g.setGradientFill(chromeGradient);
-    g.fillEllipse(outerBounds);
-
-    g.setColour(juce::Colour(0xff292426));
-    g.drawEllipse(outerBounds, 1.5f);
-
-    const auto insetBounds = outerBounds.reduced(5.0f);
-
-    g.setColour(juce::Colour(0xff171315));
-    g.fillEllipse(insetBounds);
-
-    juce::Path arcPath;
-
-    arcPath.addCentredArc(
-        centreX,
-        centreY,
-        radius + 1.5f,
-        radius + 1.5f,
-        0.0f,
-        rotaryStartAngle,
-        angle,
-        true
-    );
-
-    g.setColour(juce::Colour(0xffa51e2b));
-    g.strokePath(arcPath, juce::PathStrokeType(3.0f));
-
-    if (slider.isEnabled())
+    // 4. Draw Static Drop Shadow
     {
-        g.setColour(juce::Colour(0x55ff2638));
-        g.strokePath(arcPath, juce::PathStrokeType(7.0f));
-    }
-
-    juce::ColourGradient bodyGradient(
-        juce::Colour(0xff555052),
-        centreX - radius * 0.65f,
-        centreY - radius * 0.75f,
-        juce::Colour(0xff080708),
-        centreX + radius * 0.7f,
-        centreY + radius * 0.8f,
-        false
-    );
-
-    bodyGradient.addColour(0.28, juce::Colour(0xff292629));
-    bodyGradient.addColour(0.58, juce::Colour(0xff151315));
-
-    g.setGradientFill(bodyGradient);
-    g.fillEllipse(knobBounds);
-
-    g.setColour(juce::Colour(0xff080708));
-    g.drawEllipse(knobBounds, 2.0f);
-
-    constexpr int numberOfMarks = 32;
-
-    for (int i = 0; i < numberOfMarks; ++i)
-    {
-        const float markAngle =
-            juce::MathConstants<float>::twoPi
-            * static_cast<float>(i)
-            / static_cast<float>(numberOfMarks);
-
-        const float innerRadius = radius * 0.82f;
-        const float outerRadius = radius * 0.94f;
-
-        g.setColour(
-            i % 2 == 0
-                ? juce::Colour(0xff777174)
-                : juce::Colour(0xff171416)
-        );
-
-        g.drawLine(
-            centreX + std::cos(markAngle) * innerRadius,
-            centreY + std::sin(markAngle) * innerRadius,
-            centreX + std::cos(markAngle) * outerRadius,
-            centreY + std::sin(markAngle) * outerRadius,
-            1.4f
+        const float shadowOffset = knobRadius * 0.15f;
+        g.setColour(juce::Colours::black.withAlpha(0.5f));
+        g.fillEllipse(
+            centreX - knobRadius + shadowOffset * 0.5f,
+            centreY - knobRadius + shadowOffset,
+            knobRadius * 2.0f,
+            knobRadius * 2.0f
         );
     }
 
-    juce::ColourGradient reflection(
-        juce::Colour(0x668d8588),
-        centreX - radius * 0.35f,
-        centreY - radius * 0.75f,
-        juce::Colour(0x001d191b),
-        centreX + radius * 0.3f,
-        centreY + radius * 0.1f,
-        false
-    );
+    // 5. Draw Static Chrome Rim (Housing)
+    {
+        juce::Path rimPath;
+        rimPath.addEllipse(
+            centreX - rimRadius,
+            centreY - rimRadius,
+            rimRadius * 2.0f,
+            rimRadius * 2.0f
+        );
+        
+        juce::Path holePath;
+        holePath.addEllipse(
+            centreX - knobRadius * 1.05f, // Slight overlap to hide edges
+            centreY - knobRadius * 1.05f,
+            knobRadius * 2.1f,
+            knobRadius * 2.1f
+        );
 
-    g.setGradientFill(reflection);
-    g.fillEllipse(knobBounds.reduced(radius * 0.18f));
+        rimPath.subtractPath(holePath);
 
-    const auto centreBounds = knobBounds.reduced(radius * 0.31f);
+        juce::ColourGradient rimGrad(
+            juce::Colour(0xffd0d0d0),
+            centreX - rimRadius,
+            centreY - rimRadius,
+            juce::Colour(0xff505050),
+            centreX + rimRadius,
+            centreY + rimRadius,
+            false
+        );
+        rimGrad.addColour(0.5, juce::Colour(0xff909090));
+        
+        g.setGradientFill(rimGrad);
+        g.fillPath(rimPath);
+        
+        g.setColour(juce::Colour(0xff303030));
+        g.strokePath(rimPath, juce::PathStrokeType(1.0f));
+    }
 
-    juce::ColourGradient centreGradient(
-        juce::Colour(0xff383336),
-        centreBounds.getX(),
-        centreBounds.getY(),
-        juce::Colour(0xff090809),
-        centreBounds.getRight(),
-        centreBounds.getBottom(),
-        false
-    );
+    // 6. Draw Rotating Knob Body
+    {
+        // Use RAII ScopedSaveState to ensure graphics state is restored automatically
+        juce::Graphics::ScopedSaveState scopedState(g);
+        
+        // Apply rotation transform around the center
+        g.addTransform(juce::AffineTransform::rotation(currentAngleRad, centreX, centreY));
 
-    g.setGradientFill(centreGradient);
-    g.fillEllipse(centreBounds);
+        // A. Main Black Body (Matte) — base color only, lighting is applied later in screen space
+        {
+            g.setColour(juce::Colour(0xff111111));
+            g.fillEllipse(
+                centreX - knobRadius,
+                centreY - knobRadius,
+                knobRadius * 2.0f,
+                knobRadius * 2.0f
+            );
+        }
 
-    g.setColour(juce::Colour(0xff777174));
-    g.drawEllipse(centreBounds, 1.0f);
+        // B. Knurling / Texture (Rotates with body)
+        {
+            const int numKnurls = 48;
+            g.setColour(juce::Colour(0xff333333)); // Subtle grey grooves
+            
+            for (int i = 0; i < numKnurls; ++i)
+            {
+                float angle = juce::MathConstants<float>::twoPi * static_cast<float>(i) / static_cast<float>(numKnurls);
+                
+                float rInner = knobRadius * 0.85f;
+                float rOuter = knobRadius * 0.98f;
+                
+                float x1 = centreX + std::cos(angle) * rInner;
+                float y1 = centreY + std::sin(angle) * rInner;
+                float x2 = centreX + std::cos(angle) * rOuter;
+                float y2 = centreY + std::sin(angle) * rOuter;
+                
+                g.drawLine(x1, y1, x2, y2, 1.5f);
+            }
+        }
 
-    const float pointerLength = radius * 0.72f;
+        // C. Silver Indicator Inlay (Rotates with body)
+        {
+            const float indWidth = 5.0f;
+            const float indHeight = knobRadius * 0.45f;
+            
+            // Positioned at the "top" of the knob (local -Y)
+            juce::ColourGradient indGrad(
+                juce::Colour(0xffeeeeee),
+                centreX - indWidth/2,
+                centreY - knobRadius,
+                juce::Colour(0xff888888),
+                centreX + indWidth/2,
+                centreY - knobRadius + indHeight,
+                false
+            );
+            
+            g.setGradientFill(indGrad);
+            g.fillRoundedRectangle(
+                centreX - indWidth/2,
+                centreY - knobRadius + 2.0f, // Inset from edge
+                indWidth,
+                indHeight,
+                1.0f
+            );
+        }
 
-    const float pointerEndX =
-        centreX + std::sin(angle) * pointerLength;
+        // D. Center Cap (Rotates with body)
+        {
+            juce::ColourGradient capGrad(
+                juce::Colour(0xff444444),
+                centreX - capRadius,
+                centreY - capRadius,
+                juce::Colour(0xff111111),
+                centreX + capRadius,
+                centreY + capRadius,
+                false
+            );
+            
+            g.setGradientFill(capGrad);
+            g.fillEllipse(
+                centreX - capRadius,
+                centreY - capRadius,
+                capRadius * 2.0f,
+                capRadius * 2.0f
+            );
+            
+            // Screw slot (Rotates with body)
+            g.setColour(juce::Colour(0xff050505));
+            g.drawLine(
+                centreX - capRadius * 0.6f,
+                centreY,
+                centreX + capRadius * 0.6f,
+                centreY,
+                1.5f
+            );
+            
+            // Cap highlight
+            g.setColour(juce::Colours::white.withAlpha(0.1f));
+            g.drawEllipse(
+                centreX - capRadius,
+                centreY - capRadius,
+                capRadius * 2.0f,
+                capRadius * 2.0f,
+                1.0f
+            );
+        }
+    } // ScopedSaveState restores here — rotation is undone
 
-    const float pointerEndY =
-        centreY - std::cos(angle) * pointerLength;
-
-    g.setColour(juce::Colour(0xfff1e9e9));
-
-    g.drawLine(
-        centreX,
-        centreY,
-        pointerEndX,
-        pointerEndY,
-        3.2f
-    );
-
-    g.setColour(juce::Colour(0xffa81e2b));
-
-    g.fillEllipse(
-        pointerEndX - 2.5f,
-        pointerEndY - 2.5f,
-        5.0f,
-        5.0f
-    );
-
-    g.setColour(juce::Colour(0xffb7afb1));
-
-    g.fillEllipse(
-        centreX - 3.0f,
-        centreY - 3.0f,
-        6.0f,
-        6.0f
-    );
-
-    g.setColour(juce::Colour(0xff302b2d));
-
-    g.drawLine(
-        centreX - 1.8f,
-        centreY,
-        centreX + 1.8f,
-        centreY,
-        0.8f
-    );
+    // 7. Draw Static Global Lighting (Screen-space, does NOT rotate with the knob)
+    // This overlay simulates a fixed light source falling on the matte black body,
+    // preserving the perception of a solid rotating object under stationary illumination.
+    {
+        juce::ColourGradient volumeGrad(
+            juce::Colour(0xffffffff).withAlpha(0.05f),
+            centreX,
+            centreY - knobRadius,
+            juce::Colour(0xff000000).withAlpha(0.25f),
+            centreX,
+            centreY + knobRadius,
+            false
+        );
+        g.setGradientFill(volumeGrad);
+        g.fillEllipse(
+            centreX - knobRadius,
+            centreY - knobRadius,
+            knobRadius * 2.0f,
+            knobRadius * 2.0f
+        );
+    }
 }
 
 // ============================================================
