@@ -13,6 +13,257 @@ namespace
     const juce::Colour neonRed           { 0xffc43a49 };
     const juce::Colour warmWhite         { 0xffe6d9dc };
 
+    // --------------------------------------------------------
+    // SPEAKER DRAWING HELPER (FIXED LAYER ORDER)
+    // --------------------------------------------------------
+
+    void drawMODTIONSpeaker(
+        juce::Graphics& g,
+        float centreX,
+        float centreY,
+        float diameter
+    )
+    {
+        const float radius = diameter * 0.5f;
+
+        // 1. Deep Recessed Housing & Inner Shadow
+        {
+            const float recessRadius = radius + 2.0f;
+            
+            // Dark inner shadow to simulate depth
+            juce::ColourGradient shadowGrad(
+                juce::Colour(0xff000000).withAlpha(0.7f),
+                centreX - recessRadius,
+                centreY - recessRadius,
+                juce::Colour(0x00000000),
+                centreX + recessRadius * 0.5f,
+                centreY + recessRadius * 0.5f,
+                false
+            );
+            
+            g.setGradientFill(shadowGrad);
+            g.fillEllipse(
+                centreX - recessRadius,
+                centreY - recessRadius,
+                recessRadius * 2.0f,
+                recessRadius * 2.0f
+            );
+
+            // The hole background (very dark)
+            g.setColour(juce::Colour(0xff050203));
+            g.fillEllipse(
+                centreX - radius + 2.0f,
+                centreY - radius + 2.0f,
+                (radius - 2.0f) * 2.0f,
+                (radius - 2.0f) * 2.0f
+            );
+        }
+
+        // 2. Multi-layered Metallic Bezel
+        // Layer A: Outer Ring (Base)
+        {
+            const float rOuter = radius;
+            
+            juce::ColourGradient bezelGrad(
+                juce::Colour(0xffdcdcdc), // Highlight
+                centreX - rOuter,
+                centreY - rOuter,
+                juce::Colour(0xff4a4a4a), // Shadow
+                centreX + rOuter,
+                centreY + rOuter,
+                false
+            );
+            bezelGrad.addColour(0.5, juce::Colour(0xff999999));
+
+            g.setGradientFill(bezelGrad);
+            g.fillEllipse(
+                centreX - rOuter,
+                centreY - rOuter,
+                rOuter * 2.0f,
+                rOuter * 2.0f
+            );
+        }
+
+        // Layer B: Inner Chamfered Ring (Reflective)
+        {
+            const float rOuter = radius * 0.85f;
+            const float rInner = radius * 0.78f;
+
+            juce::ColourGradient chamferGrad(
+                juce::Colour(0xffeeeeee),
+                centreX - rOuter,
+                centreY - rOuter,
+                juce::Colour(0xff666666),
+                centreX + rOuter,
+                centreY + rOuter,
+                false
+            );
+            
+            g.setGradientFill(chamferGrad);
+            g.fillEllipse(
+                centreX - rOuter,
+                centreY - rOuter,
+                rOuter * 2.0f,
+                rOuter * 2.0f
+            );
+
+            // Sharp highlight on the inner edge of the chamfer
+            g.setColour(juce::Colour(0xffffffff).withAlpha(0.4f));
+            g.drawEllipse(
+                centreX - rInner - 0.5f,
+                centreY - rInner - 0.5f,
+                (rInner + 0.5f) * 2.0f,
+                (rInner + 0.5f) * 2.0f,
+                0.5f
+            );
+        }
+
+        // 3. Speaker Cone Assembly
+        {
+            const float coneRadius = radius * 0.76f;
+
+            // A. The Cone Surface (Concave/Volumetric) - Drawn FIRST as base
+            {
+                // Stronger gradient for better volume perception
+                juce::ColourGradient coneGrad(
+                    juce::Colour(0xff050505), // Very dark center
+                    centreX,
+                    centreY,
+                    juce::Colour(0xff252525), // Lighter rim
+                    centreX + coneRadius,
+                    centreY + coneRadius,
+                    false
+                );
+
+                g.setGradientFill(coneGrad);
+                g.fillEllipse(
+                    centreX - coneRadius,
+                    centreY - coneRadius,
+                    coneRadius * 2.0f,
+                    coneRadius * 2.0f
+                );
+
+                // Subtle concentric ridges for texture (delicate)
+                g.setColour(juce::Colour(0xff000000).withAlpha(0.1f));
+                for (int i = 1; i <= 3; ++i)
+                {
+                    float r = coneRadius * (0.3f + static_cast<float>(i) * 0.2f);
+                    g.drawEllipse(
+                        centreX - r,
+                        centreY - r,
+                        r * 2.0f,
+                        r * 2.0f,
+                        0.5f
+                    );
+                }
+            }
+
+            // B. Teal Backlight Glow - Drawn ON TOP of cone, but UNDER mesh/cap
+            // This ensures it is visible but still looks like it's coming from within/behind the structure
+            {
+                const float glowRadius = coneRadius * 0.85f;
+                
+                juce::ColourGradient glowGrad(
+                    juce::Colour(0xff00ffff).withAlpha(0.15f), // Core teal (low alpha for subtlety)
+                    centreX,
+                    centreY,
+                    juce::Colour(0xff008080).withAlpha(0.0f), // Fade out
+                    centreX + glowRadius,
+                    centreY + glowRadius,
+                    true // Radial
+                );
+
+                g.setGradientFill(glowGrad);
+                g.fillEllipse(
+                    centreX - glowRadius,
+                    centreY - glowRadius,
+                    glowRadius * 2.0f,
+                    glowRadius * 2.0f
+                );
+            }
+
+            // C. Realistic Metal Mesh Grille - Drawn ON TOP of glow
+            {
+                juce::Path meshClip;
+                meshClip.addEllipse(
+                    centreX - coneRadius,
+                    centreY - coneRadius,
+                    coneRadius * 2.0f,
+                    coneRadius * 2.0f
+                );
+
+                juce::Graphics::ScopedSaveState state(g);
+                g.reduceClipRegion(meshClip);
+
+                // Less contrast, subtle metallic feel
+                g.setColour(juce::Colour(0xffaaaaaa).withAlpha(0.15f));
+
+                const float spacing = 3.0f;
+                const float limit = coneRadius + 1.0f;
+
+                // Vertical lines
+                for (float x = centreX - limit; x <= centreX + limit; x += spacing)
+                {
+                    g.drawLine(x, centreY - limit, x, centreY + limit, 0.5f);
+                }
+
+                // Horizontal lines
+                for (float y = centreY - limit; y <= centreY + limit; y += spacing)
+                {
+                    g.drawLine(centreX - limit, y, centreX + limit, y, 0.5f);
+                }
+            }
+
+            // D. Central Dust Cap (Convex Dome) - Drawn LAST (topmost layer)
+            {
+                const float capRadius = coneRadius * 0.35f;
+
+                // Shadow under the cap
+                g.setColour(juce::Colours::black.withAlpha(0.6f));
+                g.fillEllipse(
+                    centreX - capRadius + 1.5f,
+                    centreY - capRadius + 1.5f,
+                    capRadius * 2.0f,
+                    capRadius * 2.0f
+                );
+
+                // The Cap itself
+                juce::ColourGradient capGrad(
+                    juce::Colour(0xff333333), // Top highlight
+                    centreX - capRadius,
+                    centreY - capRadius,
+                    juce::Colour(0xff020202), // Bottom shadow
+                    centreX + capRadius,
+                    centreY + capRadius,
+                    false
+                );
+                
+                capGrad.addColour(0.15, juce::Colour(0xff555555));
+
+                g.setGradientFill(capGrad);
+                g.fillEllipse(
+                    centreX - capRadius,
+                    centreY - capRadius,
+                    capRadius * 2.0f,
+                    capRadius * 2.0f
+                );
+
+                // Specular reflection
+                g.setColour(juce::Colours::white.withAlpha(0.15f));
+                g.fillEllipse(
+                    centreX - capRadius * 0.3f,
+                    centreY - capRadius * 0.3f,
+                    capRadius * 0.5f,
+                    capRadius * 0.5f
+                );
+            }
+        }
+    }
+
+    // --------------------------------------------------------
+    // END SPEAKER HELPER
+    // --------------------------------------------------------
+
     void drawMODTIONGrid(
         juce::Graphics& g,
         const juce::Rectangle<float>& area,
@@ -366,7 +617,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
     const float size = static_cast<float>(juce::jmin(width, height));
     const float centreX = static_cast<float>(x) + width * 0.5f;
     const float centreY = static_cast<float>(y) + height * 0.5f;
-    
+
     // Radii definitions
     const float knobRadius = size * 0.38f;      // Main black body
     const float rimRadius  = size * 0.46f;      // Static chrome ring
@@ -379,7 +630,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
         safeProportion = 0.0f;
 
     const float clampedProportion = juce::jlimit(0.0f, 1.0f, safeProportion);
-    
+
     // 3. Calculate Rotation Angle
     // Direct mapping of slider proportion to JUCE rotary angle range.
     // No additional angular compensation is applied.
@@ -409,7 +660,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
             rimRadius * 2.0f,
             rimRadius * 2.0f
         );
-        
+
         // NOTE: In older JUCE versions, we subtracted the inner hole here.
         // In JUCE 8, subtractPath is removed.
         // Since the black knob body is drawn ON TOP of this rim in the next step,
@@ -426,10 +677,10 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
             false
         );
         rimGrad.addColour(0.5, juce::Colour(0xff909090));
-        
+
         g.setGradientFill(rimGrad);
         g.fillPath(rimPath);
-        
+
         g.setColour(juce::Colour(0xff303030));
         g.strokePath(rimPath, juce::PathStrokeType(1.0f));
     }
@@ -438,7 +689,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
     {
         // Use RAII ScopedSaveState to ensure graphics state is restored automatically
         juce::Graphics::ScopedSaveState scopedState(g);
-        
+
         // Apply rotation transform around the center
         g.addTransform(juce::AffineTransform::rotation(currentAngleRad, centreX, centreY));
 
@@ -457,19 +708,19 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
         {
             const int numKnurls = 48;
             g.setColour(juce::Colour(0xff333333)); // Subtle grey grooves
-            
+
             for (int i = 0; i < numKnurls; ++i)
             {
                 float angle = juce::MathConstants<float>::twoPi * static_cast<float>(i) / static_cast<float>(numKnurls);
-                
+
                 float rInner = knobRadius * 0.85f;
                 float rOuter = knobRadius * 0.98f;
-                
+
                 float x1 = centreX + std::cos(angle) * rInner;
                 float y1 = centreY + std::sin(angle) * rInner;
                 float x2 = centreX + std::cos(angle) * rOuter;
                 float y2 = centreY + std::sin(angle) * rOuter;
-                
+
                 g.drawLine(x1, y1, x2, y2, 1.5f);
             }
         }
@@ -478,7 +729,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
         {
             const float indWidth = 5.0f;
             const float indHeight = knobRadius * 0.45f;
-            
+
             // Positioned at the "top" of the knob (local -Y)
             juce::ColourGradient indGrad(
                 juce::Colour(0xffeeeeee),
@@ -489,7 +740,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
                 centreY - knobRadius + indHeight,
                 false
             );
-            
+
             g.setGradientFill(indGrad);
             g.fillRoundedRectangle(
                 centreX - indWidth/2,
@@ -511,7 +762,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
                 centreY + capRadius,
                 false
             );
-            
+
             g.setGradientFill(capGrad);
             g.fillEllipse(
                 centreX - capRadius,
@@ -519,7 +770,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
                 capRadius * 2.0f,
                 capRadius * 2.0f
             );
-            
+
             // Screw slot (Rotates with body)
             g.setColour(juce::Colour(0xff050505));
             g.drawLine(
@@ -529,7 +780,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
                 centreY,
                 1.5f
             );
-            
+
             // Cap highlight
             g.setColour(juce::Colours::white.withAlpha(0.1f));
             g.drawEllipse(
@@ -1147,6 +1398,22 @@ void MODTIONAudioProcessorEditor::paint(juce::Graphics& graphics)
     graphics.fillRoundedRectangle(
         80.0f, 111.0f, 840.0f, 2.0f, 1.0f
     );
+
+    // --------------------------------------------------------
+    // DRAW SPEAKERS
+    // --------------------------------------------------------
+    
+    // Left Speaker
+    // Coordinates based on task: x=43-177 (center ~110), y=190+67=257, diameter 134
+    drawMODTIONSpeaker(graphics, 110.0f, 257.0f, 134.0f);
+
+    // Right Speaker
+    // Coordinates based on task: x=823-957 (center ~890), y=190+67=257, diameter 134
+    drawMODTIONSpeaker(graphics, 890.0f, 257.0f, 134.0f);
+
+    // --------------------------------------------------------
+    // END DRAW SPEAKERS
+    // --------------------------------------------------------
 
     drawDisplay(
         graphics,
