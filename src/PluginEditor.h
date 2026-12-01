@@ -64,6 +64,7 @@ private:
     MODTIONRotaryLookAndFeel rotaryLookAndFeel;
     MODTIONFootswitchLookAndFeel footswitchLookAndFeel;
 
+    // Existing controls
     juce::Slider driveSlider;
     juce::Slider outputSlider;
 
@@ -95,6 +96,52 @@ private:
     std::unique_ptr<
         juce::AudioProcessorValueTreeState::ButtonAttachment
     > bypassAttachment;
+
+    // --- NEW CONTROLS: MOD DIST ---
+    juce::Slider modPitchSlider;
+    juce::Slider modRateSlider;
+    juce::Slider modDepthSlider;
+    juce::Slider modDriveSlider;
+    juce::Slider modToneSlider;
+    juce::Slider modMixSlider;
+
+    juce::Label modPitchLabel;
+    juce::Label modRateLabel;
+    juce::Label modDepthLabel;
+    juce::Label modDriveLabel;
+    juce::Label modToneLabel;
+    juce::Label modMixLabel;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modPitchAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modRateAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modDepthAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modDriveAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modToneAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modMixAttachment;
+
+    // --- NEW CONTROLS: CLASSIC DIST ---
+    juce::Slider clsDriveSlider;
+    juce::Slider clsToneSlider;
+    juce::Slider clsBiasSlider;
+    juce::Slider clsBodySlider;
+    juce::Slider clsMixSlider;
+
+    juce::Label clsDriveLabel;
+    juce::Label clsToneLabel;
+    juce::Label clsBiasLabel;
+    juce::Label clsBodyLabel;
+    juce::Label clsMixLabel;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsDriveAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsToneAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsBiasAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsBodyAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsMixAttachment;
+
+    // --- NEW CONTROLS: MASTER OUTPUT ---
+    juce::Slider masterOutputSlider;
+    juce::Label masterOutputLabel;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> masterOutputAttachment;
 
     DisplayPage currentPage = DisplayPage::Spectrum;
 
