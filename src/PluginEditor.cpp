@@ -402,6 +402,7 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
     // 5. Draw Static Chrome Rim (Housing)
     {
         juce::Path rimPath;
+        // Add the outer ellipse to the path
         rimPath.addEllipse(
             centreX - rimRadius,
             centreY - rimRadius,
@@ -409,15 +410,11 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
             rimRadius * 2.0f
         );
         
-        juce::Path holePath;
-        holePath.addEllipse(
-            centreX - knobRadius * 1.05f, // Slight overlap to hide edges
-            centreY - knobRadius * 1.05f,
-            knobRadius * 2.1f,
-            knobRadius * 2.1f
-        );
-
-        rimPath.subtractPath(holePath);
+        // NOTE: In older JUCE versions, we subtracted the inner hole here.
+        // In JUCE 8, subtractPath is removed.
+        // Since the black knob body is drawn ON TOP of this rim in the next step,
+        // we don't need to cut a hole in the path. We just fill the full outer circle.
+        // The center will be covered by the knob body.
 
         juce::ColourGradient rimGrad(
             juce::Colour(0xffd0d0d0),
