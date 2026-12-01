@@ -2176,3 +2176,4 @@ void MODTIONAudioProcessorEditor::resized()
         scaled(20.0f)
     );
 }
+
