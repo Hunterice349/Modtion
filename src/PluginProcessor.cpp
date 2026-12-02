@@ -277,3 +277,7 @@ float MODTIONAudioProcessor::getUiScale() const noexcept { return savedUiScale.l
 
 void MODTIONAudioProcessor::setDisplayPage(int page) noexcept { savedDisplayPage.store(page); }
 int MODTIONAudioProcessor::getDisplayPage() const noexcept { return savedDisplayPage.load(); }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new MODTIONAudioProcessor();
+}
