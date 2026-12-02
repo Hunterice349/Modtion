@@ -154,22 +154,6 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsBodyAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsMixAttachment;
 
-    // --- MECHANICAL SWITCHES ---
-    MODTIONMechanicalSwitch modModeSwitch;
-    MODTIONMechanicalSwitch modCharSwitch;
-    MODTIONMechanicalSwitch clsModeSwitch;
-    MODTIONMechanicalSwitch clsCharSwitch;
-
-    juce::Label modModeLabel;
-    juce::Label modCharLabel;
-    juce::Label clsModeLabel;
-    juce::Label clsCharLabel;
-
-    std::unique_ptr<juce::ParameterAttachment> modModeAttachment;
-    std::unique_ptr<juce::ParameterAttachment> modCharAttachment;
-    std::unique_ptr<juce::ParameterAttachment> clsModeAttachment;
-    std::unique_ptr<juce::ParameterAttachment> clsCharAttachment;
-
     DisplayPage currentPage = DisplayPage::Spectrum;
     float uiScale = 1.0f;
 
