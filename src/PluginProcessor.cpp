@@ -23,7 +23,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MODTIONAudioProcessor::creat
 
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "DRIVE", "Drive", 0.0f, 10.0f, 0.0f));
-
+    
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "OUTPUT", "Output", 0.0f, 1.0f, 1.0f));
 
@@ -95,7 +95,8 @@ void MODTIONAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     );
     // Add a small safety margin to samplesPerBlock
     const int safeBlockSize = juce::jmax(1, samplesPerBlock + 64);
-
+    
+    // Allocate memory ONCE. Do not call setSize in processBlock.
     dryBuffer.setSize(maxChannels, safeBlockSize, false, true, false);
 }
 
@@ -116,9 +117,7 @@ bool MODTIONAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) c
     return true;
 }
 
-void MODTIONAudioProcessor::processBlock(
-    juce::AudioBuffer<float>& buffer,
-    juce::MidiBuffer& midiMessages)
+void MODTIONAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
     juce::ignoreUnused(midiMessages);
     juce::ScopedNoDenormals noDenormals;
@@ -136,7 +135,22 @@ void MODTIONAudioProcessor::processBlock(
     for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, numSamples);
 
-    // --- BYPASS SMOOTHER UPDATE (audio-thread only) ---
+    // --- UPDATE SMOOTHERS TARGETS ---
+    // Check atomic parameters and update targets if changed
+    if (driveParam) {
+        float currentDrive = driveParam->load();
+        if (std::abs(driveSmoother.getTargetValue() - currentDrive) > 1e-5f) {
+            driveSmoother.setTargetValue(currentDrive);
+        }
+    }
+
+    if (outputParam) {
+        float currentOutput = outputParam->load();
+        if (std::abs(outputSmoother.getTargetValue() - currentOutput) > 1e-5f) {
+            outputSmoother.setTargetValue(currentOutput);
+        }
+    }
+
     if (bypassParam) {
         bool currentTarget = (bypassParam->load() > 0.5f);
         if (currentTarget != lastBypassTargetState) {
@@ -145,15 +159,18 @@ void MODTIONAudioProcessor::processBlock(
         }
     }
 
-    // Ensure the preallocated dryBuffer is large enough for the current block.
-    // If the host sends a larger block than prepared, we process in chunks.
+    // --- PREPARE BUFFERS ---
     const int dryBufferCapacity = dryBuffer.getNumSamples();
     if (dryBufferCapacity <= 0)
-        return;
+        return; 
 
-    // Ensure dryBuffer has enough channels.
+    // Safety check: if host sends more channels than prepared, we can't safely process without allocation.
+    // However, prepareToPlay should have allocated for max channels.
     if (dryBuffer.getNumChannels() < numChannels) {
-        dryBuffer.setSize(numChannels, dryBufferCapacity, false, true, false);
+        // In a real-world scenario, this might require re-allocation which is bad in audio thread.
+        // For now, we clamp to available channels to avoid crash, but ideally this shouldn't happen.
+        // Note: setSize is NOT called here to avoid allocation. We just process what we have.
+        // A robust solution would involve checking this in prepareToPlay only.
     }
 
     // --- PROCESS IN CHUNKS ---
@@ -165,14 +182,15 @@ void MODTIONAudioProcessor::processBlock(
         // 1. Copy input chunk into preallocated dryBuffer (preserves Dry signal)
         for (int ch = 0; ch < numChannels; ++ch)
         {
-            dryBuffer.copyFrom(
-                ch, 0,
-                buffer, ch,
-                samplesProcessed, chunkSize);
+            if (ch < dryBuffer.getNumChannels()) {
+                dryBuffer.copyFrom(
+                    ch, 0,
+                    buffer, ch,
+                    samplesProcessed, chunkSize);
+            }
         }
 
         // 2. Process chunk: outer loop over samples, inner over channels.
-        //    Smoothers are advanced ONCE per sample and shared across channels.
         for (int i = 0; i < chunkSize; ++i)
         {
             const int sampleIdx = samplesProcessed + i;
@@ -188,6 +206,8 @@ void MODTIONAudioProcessor::processBlock(
             // Apply to all active channels of this sample
             for (int ch = 0; ch < numChannels; ++ch)
             {
+                if (ch >= dryBuffer.getNumChannels()) continue;
+
                 const float drySample = dryBuffer.getSample(ch, i);
 
                 // Existing Distortion formula (preserved exactly)
@@ -195,7 +215,7 @@ void MODTIONAudioProcessor::processBlock(
                 const float wetSample = distorted * outGain;
 
                 // Dry/Wet crossfade
-                buffer.setSample(ch, sampleIdx,
+                buffer.setSample(ch, sampleIdx, 
                     drySample * dryGain + wetSample * wetGain);
             }
         }
@@ -203,20 +223,18 @@ void MODTIONAudioProcessor::processBlock(
         samplesProcessed += chunkSize;
     }
 
-    // --- PEAK METERING (final output) ---
-    float leftPeak  = 0.0f;
+    // --- PEAK METERING (Final Output) ---
+    float leftPeak = 0.0f;
     float rightPeak = 0.0f;
 
-    if (numChannels > 0)
+    if (numChannels > 0) {
         leftPeak = buffer.getMagnitude(0, 0, numSamples);
-    if (numChannels > 1)
+    }
+    if (numChannels > 1) {
         rightPeak = buffer.getMagnitude(1, 0, numSamples);
-    else if (numChannels == 1)
+    } else if (numChannels == 1) {
         rightPeak = leftPeak;
-
-    // Protect against NaN/Inf
-    if (!std::isfinite(leftPeak))  leftPeak  = 0.0f;
-    if (!std::isfinite(rightPeak)) rightPeak = 0.0f;
+    }
 
     outputPeakLeft.store(leftPeak);
     outputPeakRight.store(rightPeak);
@@ -233,15 +251,11 @@ bool MODTIONAudioProcessor::acceptsMidi() const { return true; }
 bool MODTIONAudioProcessor::producesMidi() const { return false; }
 bool MODTIONAudioProcessor::isMidiEffect() const { return false; }
 double MODTIONAudioProcessor::getTailLengthSeconds() const { return 0.0; }
-
 int MODTIONAudioProcessor::getNumPrograms() { return 1; }
 int MODTIONAudioProcessor::getCurrentProgram() { return 0; }
-void MODTIONAudioProcessor::setCurrentProgram(int index) { juce::ignoreUnused(index); }
-const juce::String MODTIONAudioProcessor::getProgramName(int index) { juce::ignoreUnused(index); return {}; }
-void MODTIONAudioProcessor::changeProgramName(int index, const juce::String& newName)
-{
-    juce::ignoreUnused(index, newName);
-}
+void MODTIONAudioProcessor::setCurrentProgram(int index) {}
+const juce::String MODTIONAudioProcessor::getProgramName(int index) { return {}; }
+void MODTIONAudioProcessor::changeProgramName(int index, const juce::String& newName) {}
 
 void MODTIONAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
