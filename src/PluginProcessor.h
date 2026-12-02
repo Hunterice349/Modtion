@@ -79,6 +79,13 @@ private:
         juce::ValueSmoothingTypes::Linear
     > outputSmoother;
 
+    // Global Bypass Smoother
+    juce::LinearSmoothedValue<float> bypassSmoother;
+    bool lastBypassTargetState = false;
+
+    // Preallocated Dry buffer for click-free bypass crossfade
+    juce::AudioBuffer<float> dryBuffer;
+
     std::atomic<float> outputPeakLeft { 0.0f };
     std::atomic<float> outputPeakRight { 0.0f };
 
