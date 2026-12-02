@@ -3,42 +3,6 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 
-// ============================================================
-// CUSTOM MECHANICAL SWITCH COMPONENT
-// ============================================================
-
-class MODTIONMechanicalSwitch : public juce::Component
-{
-public:
-    MODTIONMechanicalSwitch(int numPositions);
-    ~MODTIONMechanicalSwitch() override = default;
-
-    void paint(juce::Graphics& g) override;
-    void mouseDown(const juce::MouseEvent& event) override;
-    void mouseUp(const juce::MouseEvent& event) override;
-    void mouseMove(const juce::MouseEvent& event) override;
-    void mouseExit(const juce::MouseEvent& event) override;
-
-    void setCurrentPosition(int pos);
-    int getCurrentPosition() const noexcept { return currentPosition; }
-
-    std::function<void(int)> onPositionChanged;
-
-private:
-    void updatePositionFromMouse(juce::Point<float> localPos);
-
-    int numPositions;
-    int currentPosition;
-    bool isMouseOver = false;
-    bool isMouseDown = false;
-    
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MODTIONMechanicalSwitch)
-};
-
-// ============================================================
-// LOOK AND FEEL CLASSES
-// ============================================================
-
 class MODTIONRotaryLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
@@ -67,11 +31,11 @@ public:
     ) override;
 };
 
-// Special LookAndFeel for Active/Bypass buttons with colored LEDs
+// Special LookAndFeel for Global Bypass button with colored LEDs
 class MODTIONLedButtonLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    MODTIONLedButtonLookAndFeel(juce::Colour ledColor) : ledColour(ledColor) {}
+    MODTIONLedButtonLookAndFeel() {}
 
     void drawButtonBackground(
         juce::Graphics& g,
@@ -80,14 +44,7 @@ public:
         bool shouldDrawButtonAsHighlighted,
         bool shouldDrawButtonAsDown
     ) override;
-
-private:
-    juce::Colour ledColour;
 };
-
-// ============================================================
-// MAIN EDITOR
-// ============================================================
 
 class MODTIONAudioProcessorEditor
     : public juce::AudioProcessorEditor,
@@ -121,24 +78,19 @@ private:
 
     MODTIONRotaryLookAndFeel rotaryLookAndFeel;
     MODTIONFootswitchLookAndFeel footswitchLookAndFeel;
-    
-    // LED LookAndFeels
-    MODTIONLedButtonLookAndFeel activeLedLookAndFeel { juce::Colours::green };
-    MODTIONLedButtonLookAndFeel bypassLedLookAndFeel { juce::Colours::red };
+    MODTIONLedButtonLookAndFeel ledButtonLookAndFeel;
 
-    // --- LEGACY CONTROLS (HIDDEN BUT ATTACHED) ---
+    // Existing controls (Some hidden/repurposed)
     juce::Slider driveSlider;
     juce::Slider outputSlider;
-    juce::TextButton bypassButton;
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> driveAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
-
-    // --- COMMON UI ELEMENTS ---
     juce::Label titleLabel;
     juce::Label manufacturerLabel;
+    juce::Label driveLabel;
+    juce::Label outputLabel;
+    juce::Label bypassLabel;
 
+    juce::TextButton bypassButton; // Now serves as Global Bypass
     juce::TextButton previousPageButton;
     juce::TextButton nextPageButton;
 
@@ -149,16 +101,25 @@ private:
     juce::TextButton scale90Button;
     juce::TextButton scale100Button;
 
-    // --- MOD DIST SECTION ---
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::SliderAttachment
+    > driveAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::SliderAttachment
+    > outputAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::ButtonAttachment
+    > bypassAttachment;
+
+    // --- NEW CONTROLS: MOD DIST ---
     juce::Slider modPitchSlider;
     juce::Slider modRateSlider;
     juce::Slider modDepthSlider;
     juce::Slider modDriveSlider;
     juce::Slider modToneSlider;
     juce::Slider modMixSlider;
-    
-    juce::ComboBox modScaleCombo;
-    juce::ComboBox modRootCombo;
 
     juce::Label modPitchLabel;
     juce::Label modRateLabel;
@@ -166,19 +127,6 @@ private:
     juce::Label modDriveLabel;
     juce::Label modToneLabel;
     juce::Label modMixLabel;
-    juce::Label modScaleLabel;
-    juce::Label modRootLabel;
-    juce::Label modSectionLabel;
-
-    MODTIONMechanicalSwitch modModeSwitch;
-    MODTIONMechanicalSwitch modCharSwitch;
-    juce::Label modModeLabel;
-    juce::Label modCharLabel;
-
-    juce::TextButton modActiveButton;
-    juce::TextButton modBypassButton;
-    juce::Label modActiveLabel;
-    juce::Label modBypassLabel;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modPitchAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modRateAttachment;
@@ -186,16 +134,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modDriveAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modToneAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modMixAttachment;
-    
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modScaleAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modRootAttachment;
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> modActiveAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> modBypassAttachment;
-    std::unique_ptr<juce::ParameterAttachment> modModeAttachment;
-    std::unique_ptr<juce::ParameterAttachment> modCharAttachment;
-
-    // --- CLASSIC DIST SECTION ---
+    // --- NEW CONTROLS: CLASSIC DIST ---
     juce::Slider clsDriveSlider;
     juce::Slider clsToneSlider;
     juce::Slider clsBiasSlider;
@@ -207,17 +147,6 @@ private:
     juce::Label clsBiasLabel;
     juce::Label clsBodyLabel;
     juce::Label clsMixLabel;
-    juce::Label clsSectionLabel;
-
-    MODTIONMechanicalSwitch clsModeSwitch;
-    MODTIONMechanicalSwitch clsCharSwitch;
-    juce::Label clsModeLabel;
-    juce::Label clsCharLabel;
-
-    juce::TextButton clsActiveButton;
-    juce::TextButton clsBypassButton;
-    juce::Label clsActiveLabel;
-    juce::Label clsBypassLabel;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsDriveAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsToneAttachment;
@@ -225,15 +154,21 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsBodyAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsMixAttachment;
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> clsActiveAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> clsBypassAttachment;
+    // --- MECHANICAL SWITCHES ---
+    MODTIONMechanicalSwitch modModeSwitch;
+    MODTIONMechanicalSwitch modCharSwitch;
+    MODTIONMechanicalSwitch clsModeSwitch;
+    MODTIONMechanicalSwitch clsCharSwitch;
+
+    juce::Label modModeLabel;
+    juce::Label modCharLabel;
+    juce::Label clsModeLabel;
+    juce::Label clsCharLabel;
+
+    std::unique_ptr<juce::ParameterAttachment> modModeAttachment;
+    std::unique_ptr<juce::ParameterAttachment> modCharAttachment;
     std::unique_ptr<juce::ParameterAttachment> clsModeAttachment;
     std::unique_ptr<juce::ParameterAttachment> clsCharAttachment;
-
-    // --- MASTER OUTPUT ---
-    juce::Slider masterOutputSlider;
-    juce::Label masterOutputLabel;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> masterOutputAttachment;
 
     DisplayPage currentPage = DisplayPage::Spectrum;
     float uiScale = 1.0f;
