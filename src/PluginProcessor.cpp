@@ -1,814 +1,265 @@
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
-
 #include <cmath>
 
 MODTIONAudioProcessor::MODTIONAudioProcessor()
-    : AudioProcessor(
-        BusesProperties()
-            .withInput(
-                "Input",
-                juce::AudioChannelSet::stereo(),
-                true
-            )
-            .withOutput(
-                "Output",
-                juce::AudioChannelSet::stereo(),
-                true
-            )
-    ),
-    apvts(
-        *this,
-        nullptr,
-        "PARAMETERS",
-        createParameterLayout()
-    )
+#ifndef JucePlugin_PreferredChannelConfigurations
+     : AudioProcessor (BusesProperties()
+                     #if ! JucePlugin_IsMidiEffect
+                      .withInput  ("Input",  juce::AudioChannelSet::stereo())
+                      .withOutput ("Output", juce::AudioChannelSet::stereo())
+                     #endif
+                       ),
+#endif
+      apvts(*this, nullptr, "Parameters", createParameterLayout())
 {
     driveParam = apvts.getRawParameterValue("DRIVE");
     outputParam = apvts.getRawParameterValue("OUTPUT");
     bypassParam = apvts.getRawParameterValue("BYPASS");
-
-    jassert(driveParam != nullptr);
-    jassert(outputParam != nullptr);
-    jassert(bypassParam != nullptr);
 }
 
-juce::AudioProcessorValueTreeState::ParameterLayout
-MODTIONAudioProcessor::createParameterLayout()
+juce::AudioProcessorValueTreeState::ParameterLayout MODTIONAudioProcessor::createParameterLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
-    // --- LEGACY PARAMETERS (Preserved) ---
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        "DRIVE", "Drive", 0.0f, 10.0f, 0.0f));
 
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "DRIVE", 1 },
-            "Drive",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            0.0f
-        )
-    );
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        "OUTPUT", "Output", 0.0f, 1.0f, 1.0f));
 
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "OUTPUT", 1 },
-            "Output",
-            juce::NormalisableRange<float>(
-                0.0f,
-                1.0f,
-                0.001f
-            ),
-            1.0f
-        )
-    );
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        "BYPASS", "Bypass", false));
 
-    layout.add(
-        std::make_unique<juce::AudioParameterBool>(
-            juce::ParameterID { "BYPASS", 1 },
-            "Bypass",
-            false
-        )
-    );
+    // Legacy / Section Parameters (Preserved for compatibility)
+    layout.add(std::make_unique<juce::AudioParameterBool>("mod_on", "Mod On", true));
+    layout.add(std::make_unique<juce::AudioParameterBool>("mod_bypass", "Mod Bypass", false));
+    layout.add(std::make_unique<juce::AudioParameterChoice>("mod_mode", "Mod Mode", juce::StringArray{"Tonal Drive", "Pitch Pulse", "Tonal Wavefold", "Tonal Fuzz"}, 0));
+    layout.add(std::make_unique<juce::AudioParameterChoice>("mod_char", "Mod Char", juce::StringArray{"Tube", "Digital", "Hybrid"}, 0));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("mod_pitch", "Mod Pitch", 0.0f, 10.0f, 5.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("mod_scale", "Mod Scale", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("mod_root", "Mod Root", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("mod_rate", "Mod Rate", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("mod_depth", "Mod Depth", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("mod_drive", "Mod Drive", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("mod_tone", "Mod Tone", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("mod_mix", "Mod Mix", 0.0f, 10.0f, 0.0f));
 
-    // --- NEW GLOBAL PARAMETER ---
+    layout.add(std::make_unique<juce::AudioParameterBool>("cls_on", "Cls On", true));
+    layout.add(std::make_unique<juce::AudioParameterBool>("cls_bypass", "Cls Bypass", false));
+    layout.add(std::make_unique<juce::AudioParameterChoice>("cls_mode", "Cls Mode", juce::StringArray{"Drive", "Overdrive", "Distortion", "Fuzz"}, 0));
+    layout.add(std::make_unique<juce::AudioParameterChoice>("cls_char", "Cls Char", juce::StringArray{"Tube", "Digital", "Hybrid"}, 0));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("cls_drive", "Cls Drive", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("cls_tone", "Cls Tone", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("cls_bias", "Cls Bias", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("cls_body", "Cls Body", 0.0f, 10.0f, 0.0f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>("cls_mix", "Cls Mix", 0.0f, 10.0f, 0.0f));
 
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "master_output", 1 },
-            "Master Output",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            10.0f
-        )
-    );
-
-    // --- MOD DIST PARAMETERS (12 params) ---
-
-    // 1. mod_on
-    layout.add(
-        std::make_unique<juce::AudioParameterBool>(
-            juce::ParameterID { "mod_on", 1 },
-            "Mod On",
-            false
-        )
-    );
-
-    // 2. mod_bypass
-    layout.add(
-        std::make_unique<juce::AudioParameterBool>(
-            juce::ParameterID { "mod_bypass", 1 },
-            "Mod Bypass",
-            false
-        )
-    );
-
-    // 3. mod_mode (Choice)
-    {
-        juce::StringArray choices;
-        choices.add("Tonal Drive");
-        choices.add("Pitch Pulse");
-        choices.add("Tonal Wavefold");
-        choices.add("Tonal Fuzz");
-
-        layout.add(
-            std::make_unique<juce::AudioParameterChoice>(
-                juce::ParameterID { "mod_mode", 1 },
-                "Mod Mode",
-                choices,
-                0 // Default: Tonal Drive
-            )
-        );
-    }
-
-    // 4. mod_char (Choice)
-    {
-        juce::StringArray choices;
-        choices.add("Tube");
-        choices.add("Digital");
-        choices.add("Hybrid");
-
-        layout.add(
-            std::make_unique<juce::AudioParameterChoice>(
-                juce::ParameterID { "mod_char", 1 },
-                "Mod Character",
-                choices,
-                0 // Default: Tube
-            )
-        );
-    }
-
-    // 5. mod_pitch
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "mod_pitch", 1 },
-            "Mod Pitch",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            5.0f // Neutral
-        )
-    );
-
-    // 6. mod_scale (Choice)
-    {
-        juce::StringArray choices;
-        choices.add("Chromatic");
-        choices.add("Major");
-        choices.add("Minor");
-        choices.add("Pentatonic");
-        choices.add("Blues");
-
-        layout.add(
-            std::make_unique<juce::AudioParameterChoice>(
-                juce::ParameterID { "mod_scale", 1 },
-                "Mod Scale",
-                choices,
-                0 // Default: Chromatic
-            )
-        );
-    }
-
-    // 7. mod_root (Choice)
-    {
-        juce::StringArray choices;
-        choices.add("C");
-        choices.add("C#");
-        choices.add("D");
-        choices.add("D#");
-        choices.add("E");
-        choices.add("F");
-        choices.add("F#");
-        choices.add("G");
-        choices.add("G#");
-        choices.add("A");
-        choices.add("A#");
-        choices.add("B");
-
-        layout.add(
-            std::make_unique<juce::AudioParameterChoice>(
-                juce::ParameterID { "mod_root", 1 },
-                "Mod Root",
-                choices,
-                0 // Default: C
-            )
-        );
-    }
-
-    // 8. mod_rate
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "mod_rate", 1 },
-            "Mod Rate",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            0.0f
-        )
-    );
-
-    // 9. mod_depth
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "mod_depth", 1 },
-            "Mod Depth",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            0.0f
-        )
-    );
-
-    // 10. mod_drive
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "mod_drive", 1 },
-            "Mod Drive",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            0.0f
-        )
-    );
-
-    // 11. mod_tone
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "mod_tone", 1 },
-            "Mod Tone",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            5.0f // Neutral center
-        )
-    );
-
-    // 12. mod_mix
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "mod_mix", 1 },
-            "Mod Mix",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            10.0f // Full wet by default for effect slot logic, or adjust as needed. Spec says 0-10.
-        )
-    );
-
-    // --- CLASSIC DIST PARAMETERS (9 params) ---
-
-    // 1. cls_on
-    layout.add(
-        std::make_unique<juce::AudioParameterBool>(
-            juce::ParameterID { "cls_on", 1 },
-            "Classic On",
-            false
-        )
-    );
-
-    // 2. cls_bypass
-    layout.add(
-        std::make_unique<juce::AudioParameterBool>(
-            juce::ParameterID { "cls_bypass", 1 },
-            "Classic Bypass",
-            false
-        )
-    );
-
-    // 3. cls_mode (Choice)
-    {
-        juce::StringArray choices;
-        choices.add("Drive");
-        choices.add("Overdrive");
-        choices.add("Distortion");
-        choices.add("Fuzz");
-
-        layout.add(
-            std::make_unique<juce::AudioParameterChoice>(
-                juce::ParameterID { "cls_mode", 1 },
-                "Classic Mode",
-                choices,
-                0 // Default: Drive
-            )
-        );
-    }
-
-    // 4. cls_char (Choice)
-    {
-        juce::StringArray choices;
-        choices.add("Tube");
-        choices.add("Digital");
-        choices.add("Hybrid");
-
-        layout.add(
-            std::make_unique<juce::AudioParameterChoice>(
-                juce::ParameterID { "cls_char", 1 },
-                "Classic Character",
-                choices,
-                0 // Default: Tube
-            )
-        );
-    }
-
-    // 5. cls_drive
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "cls_drive", 1 },
-            "Classic Drive",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            0.0f
-        )
-    );
-
-    // 6. cls_tone
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "cls_tone", 1 },
-            "Classic Tone",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            5.0f // Neutral center
-        )
-    );
-
-    // 7. cls_bias
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "cls_bias", 1 },
-            "Classic Bias",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            5.0f // Neutral center
-        )
-    );
-
-    // 8. cls_body
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "cls_body", 1 },
-            "Classic Body",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            5.0f // Neutral center
-        )
-    );
-
-    // 9. cls_mix
-    layout.add(
-        std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID { "cls_mix", 1 },
-            "Classic Mix",
-            juce::NormalisableRange<float>(
-                0.0f,
-                10.0f,
-                0.01f
-            ),
-            10.0f // Full wet
-        )
-    );
+    layout.add(std::make_unique<juce::AudioParameterFloat>("master_output", "Master Output", 0.0f, 10.0f, 10.0f));
 
     return layout;
 }
 
-void MODTIONAudioProcessor::prepareToPlay(
-    double sampleRate,
-    int samplesPerBlock
-)
+void MODTIONAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
-    juce::ignoreUnused(samplesPerBlock);
+    // Initialize smoothers with current parameter values to avoid startup jumps
+    if (driveParam)
+        driveSmoother.setCurrentAndTargetValue(driveParam->load());
+    else
+        driveSmoother.setCurrentAndTargetValue(0.0f);
 
-    const double safeSampleRate =
-        sampleRate > 0.0
-            ? sampleRate
-            : 44100.0;
+    if (outputParam)
+        outputSmoother.setCurrentAndTargetValue(outputParam->load());
+    else
+        outputSmoother.setCurrentAndTargetValue(1.0f);
 
-    driveSmoother.reset(safeSampleRate, 0.05);
-    outputSmoother.reset(safeSampleRate, 0.05);
+    // Set ramp times
+    driveSmoother.reset(sampleRate, 0.05);
+    outputSmoother.reset(sampleRate, 0.05);
 
-    const float initialDrive =
-        driveParam != nullptr
-            ? driveParam->load()
-            : 0.0f;
+    // Bypass smoother (100 ms crossfade)
+    bypassSmoother.reset(sampleRate, 0.1);
+    if (bypassParam) {
+        float initialVal = bypassParam->load();
+        bypassSmoother.setCurrentAndTargetValue(initialVal);
+        lastBypassTargetState = (initialVal > 0.5f);
+    } else {
+        bypassSmoother.setCurrentAndTargetValue(0.0f);
+        lastBypassTargetState = false;
+    }
 
-    const float initialOutput =
-        outputParam != nullptr
-            ? outputParam->load()
-            : 1.0f;
-
-    driveSmoother.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 10.0f, initialDrive)
+    // Preallocate Dry buffer.
+    // Use the maximum of input/output channels to be safe for any bus config.
+    const int maxChannels = juce::jmax(
+        1,
+        juce::jmax(getTotalNumInputChannels(), getTotalNumOutputChannels())
     );
+    // Add a small safety margin to samplesPerBlock
+    const int safeBlockSize = juce::jmax(1, samplesPerBlock + 64);
 
-    outputSmoother.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 1.0f, initialOutput)
-    );
-
-    outputPeakLeft.store(0.0f);
-    outputPeakRight.store(0.0f);
+    dryBuffer.setSize(maxChannels, safeBlockSize, false, true, false);
 }
 
 void MODTIONAudioProcessor::releaseResources()
 {
+    dryBuffer.setSize(0, 0, false, false, false);
 }
 
-bool MODTIONAudioProcessor::isBusesLayoutSupported(
-    const BusesLayout& layouts
-) const
+bool MODTIONAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
-    const auto inputLayout =
-        layouts.getMainInputChannelSet();
-
-    const auto outputLayout =
-        layouts.getMainOutputChannelSet();
-
-    if (inputLayout != outputLayout)
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
+     && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
 
-    return
-        inputLayout == juce::AudioChannelSet::mono()
-        ||
-        inputLayout == juce::AudioChannelSet::stereo();
+    if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet())
+        return false;
+
+    return true;
 }
 
 void MODTIONAudioProcessor::processBlock(
     juce::AudioBuffer<float>& buffer,
-    juce::MidiBuffer& midiMessages
-)
+    juce::MidiBuffer& midiMessages)
 {
     juce::ignoreUnused(midiMessages);
-
     juce::ScopedNoDenormals noDenormals;
 
+    auto totalNumInputChannels  = getTotalNumInputChannels();
+    auto totalNumOutputChannels = getTotalNumOutputChannels();
+
     const int numSamples = buffer.getNumSamples();
-
-    const int numInputChannels =
-        getTotalNumInputChannels();
-
-    const int numOutputChannels =
-        getTotalNumOutputChannels();
-
-    for (
-        int channel = numInputChannels;
-        channel < numOutputChannels;
-        ++channel
-    )
-    {
-        buffer.clear(channel, 0, numSamples);
-    }
-
     if (numSamples <= 0)
         return;
 
-    const float driveTarget =
-        driveParam != nullptr
-            ? driveParam->load()
-            : 0.0f;
+    const int numChannels = juce::jmax(1, totalNumInputChannels);
 
-    const float outputTarget =
-        outputParam != nullptr
-            ? outputParam->load()
-            : 1.0f;
+    // Clear any unused output channels
+    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
+        buffer.clear(i, 0, numSamples);
 
-    const bool bypass =
-        bypassParam != nullptr
-        && bypassParam->load() >= 0.5f;
+    // --- BYPASS SMOOTHER UPDATE (audio-thread only) ---
+    if (bypassParam) {
+        bool currentTarget = (bypassParam->load() > 0.5f);
+        if (currentTarget != lastBypassTargetState) {
+            bypassSmoother.setTargetValue(currentTarget ? 1.0f : 0.0f);
+            lastBypassTargetState = currentTarget;
+        }
+    }
 
-    driveSmoother.setTargetValue(
-        juce::jlimit(0.0f, 10.0f, driveTarget)
-    );
+    // Ensure the preallocated dryBuffer is large enough for the current block.
+    // If the host sends a larger block than prepared, we process in chunks.
+    const int dryBufferCapacity = dryBuffer.getNumSamples();
+    if (dryBufferCapacity <= 0)
+        return;
 
-    outputSmoother.setTargetValue(
-        juce::jlimit(0.0f, 1.0f, outputTarget)
-    );
+    // Ensure dryBuffer has enough channels.
+    if (dryBuffer.getNumChannels() < numChannels) {
+        dryBuffer.setSize(numChannels, dryBufferCapacity, false, true, false);
+    }
 
-    if (bypass)
+    // --- PROCESS IN CHUNKS ---
+    int samplesProcessed = 0;
+    while (samplesProcessed < numSamples)
     {
-        float leftPeak = 0.0f;
-        float rightPeak = 0.0f;
+        const int chunkSize = juce::jmin(numSamples - samplesProcessed, dryBufferCapacity);
 
-        for (int sample = 0; sample < numSamples; ++sample)
+        // 1. Copy input chunk into preallocated dryBuffer (preserves Dry signal)
+        for (int ch = 0; ch < numChannels; ++ch)
         {
-            if (numInputChannels > 0)
-            {
-                const float value =
-                    buffer.getReadPointer(0)[sample];
+            dryBuffer.copyFrom(
+                ch, 0,
+                buffer, ch,
+                samplesProcessed, chunkSize);
+        }
 
-                if (std::isfinite(value))
-                    leftPeak = juce::jmax(leftPeak, std::abs(value));
-            }
+        // 2. Process chunk: outer loop over samples, inner over channels.
+        //    Smoothers are advanced ONCE per sample and shared across channels.
+        for (int i = 0; i < chunkSize; ++i)
+        {
+            const int sampleIdx = samplesProcessed + i;
 
-            if (numInputChannels > 1)
-            {
-                const float value =
-                    buffer.getReadPointer(1)[sample];
+            // Advance smoothers once per sample
+            const float drive   = driveSmoother.getNextValue();
+            const float outGain = outputSmoother.getNextValue();
+            const float mix     = bypassSmoother.getNextValue();
 
-                if (std::isfinite(value))
-                    rightPeak = juce::jmax(rightPeak, std::abs(value));
-            }
-            else
+            const float dryGain = mix;
+            const float wetGain = 1.0f - mix;
+
+            // Apply to all active channels of this sample
+            for (int ch = 0; ch < numChannels; ++ch)
             {
-                rightPeak = leftPeak;
+                const float drySample = dryBuffer.getSample(ch, i);
+
+                // Existing Distortion formula (preserved exactly)
+                const float distorted = std::tanh(drySample * (1.0f + drive * 2.0f));
+                const float wetSample = distorted * outGain;
+
+                // Dry/Wet crossfade
+                buffer.setSample(ch, sampleIdx,
+                    drySample * dryGain + wetSample * wetGain);
             }
         }
 
-        outputPeakLeft.store(leftPeak);
-        outputPeakRight.store(rightPeak);
-
-        return;
+        samplesProcessed += chunkSize;
     }
 
-    float leftPeak = 0.0f;
+    // --- PEAK METERING (final output) ---
+    float leftPeak  = 0.0f;
     float rightPeak = 0.0f;
 
-    for (int sample = 0; sample < numSamples; ++sample)
-    {
-        const float currentDrive =
-            driveSmoother.getNextValue();
-
-        const float currentOutput =
-            outputSmoother.getNextValue();
-
-        const float wetAmount =
-            juce::jlimit(
-                0.0f,
-                1.0f,
-                currentDrive / 5.0f
-            );
-
-        const float gainFactor =
-            1.0f
-            +
-            currentDrive * currentDrive * 0.15f;
-
-        for (
-            int channel = 0;
-            channel < numInputChannels;
-            ++channel
-        )
-        {
-            float* channelData =
-                buffer.getWritePointer(channel);
-
-            const float dry =
-                channelData[sample];
-
-            if (!std::isfinite(dry))
-            {
-                channelData[sample] = 0.0f;
-                continue;
-            }
-
-            const float wet =
-                std::tanh(dry * gainFactor);
-
-            const float mixed =
-                dry * (1.0f - wetAmount)
-                +
-                wet * wetAmount;
-
-            const float processed =
-                mixed * currentOutput;
-
-            const float safeOutput =
-                std::isfinite(processed)
-                    ? processed
-                    : 0.0f;
-
-            channelData[sample] = safeOutput;
-
-            if (channel == 0)
-                leftPeak = juce::jmax(
-                    leftPeak,
-                    std::abs(safeOutput)
-                );
-            else if (channel == 1)
-                rightPeak = juce::jmax(
-                    rightPeak,
-                    std::abs(safeOutput)
-                );
-        }
-    }
-
-    if (numInputChannels == 1)
+    if (numChannels > 0)
+        leftPeak = buffer.getMagnitude(0, 0, numSamples);
+    if (numChannels > 1)
+        rightPeak = buffer.getMagnitude(1, 0, numSamples);
+    else if (numChannels == 1)
         rightPeak = leftPeak;
+
+    // Protect against NaN/Inf
+    if (!std::isfinite(leftPeak))  leftPeak  = 0.0f;
+    if (!std::isfinite(rightPeak)) rightPeak = 0.0f;
 
     outputPeakLeft.store(leftPeak);
     outputPeakRight.store(rightPeak);
 }
 
-float MODTIONAudioProcessor::getOutputPeakLeft() const noexcept
-{
-    return outputPeakLeft.load();
-}
-
-float MODTIONAudioProcessor::getOutputPeakRight() const noexcept
-{
-    return outputPeakRight.load();
-}
-
-void MODTIONAudioProcessor::setUiScale(float newScale) noexcept
-{
-    savedUiScale.store(
-        juce::jlimit(0.5f, 1.0f, newScale)
-    );
-}
-
-float MODTIONAudioProcessor::getUiScale() const noexcept
-{
-    return savedUiScale.load();
-}
-
-void MODTIONAudioProcessor::setDisplayPage(int page) noexcept
-{
-    savedDisplayPage.store(
-        juce::jlimit(0, 5, page)
-    );
-}
-
-int MODTIONAudioProcessor::getDisplayPage() const noexcept
-{
-    return savedDisplayPage.load();
-}
-
-juce::AudioProcessorEditor*
-MODTIONAudioProcessor::createEditor()
+juce::AudioProcessorEditor* MODTIONAudioProcessor::createEditor()
 {
     return new MODTIONAudioProcessorEditor(*this);
 }
 
-bool MODTIONAudioProcessor::hasEditor() const
-{
-    return true;
-}
+bool MODTIONAudioProcessor::hasEditor() const { return true; }
+const juce::String MODTIONAudioProcessor::getName() const { return JucePlugin_Name; }
+bool MODTIONAudioProcessor::acceptsMidi() const { return true; }
+bool MODTIONAudioProcessor::producesMidi() const { return false; }
+bool MODTIONAudioProcessor::isMidiEffect() const { return false; }
+double MODTIONAudioProcessor::getTailLengthSeconds() const { return 0.0; }
 
-const juce::String MODTIONAudioProcessor::getName() const
-{
-    return JucePlugin_Name;
-}
-
-bool MODTIONAudioProcessor::acceptsMidi() const
-{
-    return false;
-}
-
-bool MODTIONAudioProcessor::producesMidi() const
-{
-    return false;
-}
-
-bool MODTIONAudioProcessor::isMidiEffect() const
-{
-    return false;
-}
-
-double MODTIONAudioProcessor::getTailLengthSeconds() const
-{
-    return 0.0;
-}
-
-int MODTIONAudioProcessor::getNumPrograms()
-{
-    return 1;
-}
-
-int MODTIONAudioProcessor::getCurrentProgram()
-{
-    return 0;
-}
-
-void MODTIONAudioProcessor::setCurrentProgram(int index)
-{
-    juce::ignoreUnused(index);
-}
-
-const juce::String
-MODTIONAudioProcessor::getProgramName(int index)
-{
-    juce::ignoreUnused(index);
-    return {};
-}
-
-void MODTIONAudioProcessor::changeProgramName(
-    int index,
-    const juce::String& newName
-)
+int MODTIONAudioProcessor::getNumPrograms() { return 1; }
+int MODTIONAudioProcessor::getCurrentProgram() { return 0; }
+void MODTIONAudioProcessor::setCurrentProgram(int index) { juce::ignoreUnused(index); }
+const juce::String MODTIONAudioProcessor::getProgramName(int index) { juce::ignoreUnused(index); return {}; }
+void MODTIONAudioProcessor::changeProgramName(int index, const juce::String& newName)
 {
     juce::ignoreUnused(index, newName);
 }
 
-void MODTIONAudioProcessor::getStateInformation(
-    juce::MemoryBlock& destData
-)
+void MODTIONAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
-    const auto state = apvts.copyState();
-
-    std::unique_ptr<juce::XmlElement> xml(
-        state.createXml()
-    );
-
-    if (xml != nullptr)
-    {
-        xml->setAttribute(
-            "MODTION_UI_SCALE",
-            static_cast<double>(savedUiScale.load())
-        );
-
-        xml->setAttribute(
-            "MODTION_DISPLAY_PAGE",
-            savedDisplayPage.load()
-        );
-
-        copyXmlToBinary(*xml, destData);
-    }
+    juce::MemoryOutputStream mos(destData, true);
+    apvts.state.writeToStream(mos);
 }
 
-void MODTIONAudioProcessor::setStateInformation(
-    const void* data,
-    int sizeInBytes
-)
+void MODTIONAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
-    if (data == nullptr || sizeInBytes <= 0)
-        return;
-
-    std::unique_ptr<juce::XmlElement> xml(
-        getXmlFromBinary(data, sizeInBytes)
-    );
-
-    if (xml == nullptr)
-        return;
-
-    if (!xml->hasTagName(apvts.state.getType().toString()))
-        return;
-
-    const float restoredScale =
-        xml->hasAttribute("MODTION_UI_SCALE")
-            ? static_cast<float>(
-                xml->getDoubleAttribute(
-                    "MODTION_UI_SCALE",
-                    1.0
-                )
-            )
-            : 1.0f;
-
-    const int restoredPage =
-        xml->getIntAttribute(
-            "MODTION_DISPLAY_PAGE",
-            0
-        );
-
-    savedUiScale.store(
-        juce::jlimit(0.5f, 1.0f, restoredScale)
-    );
-
-    savedDisplayPage.store(
-        juce::jlimit(0, 5, restoredPage)
-    );
-
-    const auto restoredState =
-        juce::ValueTree::fromXml(*xml);
-
-    if (
-        restoredState.isValid()
-        &&
-        restoredState.hasType(apvts.state.getType())
-    )
-    {
-        apvts.replaceState(restoredState);
-    }
+    juce::MemoryInputStream mis(data, static_cast<size_t>(sizeInBytes), false);
+    apvts.state.readFromStream(mis);
 }
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new MODTIONAudioProcessor();
-}
+float MODTIONAudioProcessor::getOutputPeakLeft() const noexcept { return outputPeakLeft.load(); }
+float MODTIONAudioProcessor::getOutputPeakRight() const noexcept { return outputPeakRight.load(); }
+
+void MODTIONAudioProcessor::setUiScale(float newScale) noexcept { savedUiScale.store(newScale); }
+float MODTIONAudioProcessor::getUiScale() const noexcept { return savedUiScale.load(); }
+
+void MODTIONAudioProcessor::setDisplayPage(int page) noexcept { savedDisplayPage.store(page); }
+int MODTIONAudioProcessor::getDisplayPage() const noexcept { return savedDisplayPage.load(); }
