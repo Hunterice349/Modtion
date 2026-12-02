@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 #include <cmath>
 
 MODTIONAudioProcessor::MODTIONAudioProcessor()
@@ -23,7 +24,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MODTIONAudioProcessor::creat
 
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "DRIVE", "Drive", 0.0f, 10.0f, 0.0f));
-    
+
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "OUTPUT", "Output", 0.0f, 1.0f, 1.0f));
 
@@ -95,7 +96,7 @@ void MODTIONAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     );
     // Add a small safety margin to samplesPerBlock
     const int safeBlockSize = juce::jmax(1, samplesPerBlock + 64);
-    
+
     // Allocate memory ONCE. Do not call setSize in processBlock.
     dryBuffer.setSize(maxChannels, safeBlockSize, false, true, false);
 }
@@ -136,7 +137,6 @@ void MODTIONAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         buffer.clear(i, 0, numSamples);
 
     // --- UPDATE SMOOTHERS TARGETS ---
-    // Check atomic parameters and update targets if changed
     if (driveParam) {
         float currentDrive = driveParam->load();
         if (std::abs(driveSmoother.getTargetValue() - currentDrive) > 1e-5f) {
@@ -162,15 +162,12 @@ void MODTIONAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     // --- PREPARE BUFFERS ---
     const int dryBufferCapacity = dryBuffer.getNumSamples();
     if (dryBufferCapacity <= 0)
-        return; 
+        return;
 
     // Safety check: if host sends more channels than prepared, we can't safely process without allocation.
-    // However, prepareToPlay should have allocated for max channels.
     if (dryBuffer.getNumChannels() < numChannels) {
-        // In a real-world scenario, this might require re-allocation which is bad in audio thread.
-        // For now, we clamp to available channels to avoid crash, but ideally this shouldn't happen.
-        // Note: setSize is NOT called here to avoid allocation. We just process what we have.
-        // A robust solution would involve checking this in prepareToPlay only.
+        // We clamp processing to available channels to avoid crash.
+        // This should not happen in normal operation.
     }
 
     // --- PROCESS IN CHUNKS ---
@@ -215,7 +212,7 @@ void MODTIONAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 const float wetSample = distorted * outGain;
 
                 // Dry/Wet crossfade
-                buffer.setSample(ch, sampleIdx, 
+                buffer.setSample(ch, sampleIdx,
                     drySample * dryGain + wetSample * wetGain);
             }
         }
@@ -253,9 +250,12 @@ bool MODTIONAudioProcessor::isMidiEffect() const { return false; }
 double MODTIONAudioProcessor::getTailLengthSeconds() const { return 0.0; }
 int MODTIONAudioProcessor::getNumPrograms() { return 1; }
 int MODTIONAudioProcessor::getCurrentProgram() { return 0; }
-void MODTIONAudioProcessor::setCurrentProgram(int index) {}
-const juce::String MODTIONAudioProcessor::getProgramName(int index) { return {}; }
-void MODTIONAudioProcessor::changeProgramName(int index, const juce::String& newName) {}
+void MODTIONAudioProcessor::setCurrentProgram(int index) { juce::ignoreUnused(index); }
+const juce::String MODTIONAudioProcessor::getProgramName(int index) { juce::ignoreUnused(index); return {}; }
+void MODTIONAudioProcessor::changeProgramName(int index, const juce::String& newName)
+{
+    juce::ignoreUnused(index, newName);
+}
 
 void MODTIONAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
