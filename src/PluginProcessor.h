@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <JuceHeader.h>
@@ -8,7 +7,6 @@ class MODTIONAudioProcessor : public juce::AudioProcessor
 {
 public:
     MODTIONAudioProcessor();
-
     ~MODTIONAudioProcessor() override = default;
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
@@ -86,6 +84,15 @@ private:
 
     juce::AudioBuffer<float> dryBuffer;
 
+    // Pitch Pulse delay memory
+    juce::AudioBuffer<float> modDelayBuffer;
+    int modDelayWritePosition = 0;
+    double modLfoPhase = 0.0;
+
+    // Tone filter states
+    float modToneState[2] = { 0.0f, 0.0f };
+    float classicToneState[2] = { 0.0f, 0.0f };
+
     std::atomic<float> outputPeakLeft { 0.0f };
     std::atomic<float> outputPeakRight { 0.0f };
 
@@ -96,4 +103,3 @@ private:
         MODTIONAudioProcessor
     )
 };
-
