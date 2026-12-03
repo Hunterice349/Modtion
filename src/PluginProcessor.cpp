@@ -1,3 +1,4 @@
+
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cmath>
@@ -304,11 +305,16 @@ void MODTIONAudioProcessor::processBlock(
         || modDelayBuffer.getNumSamples() <= 0)
         return;
 
+    // Safe nested jmin calls for JUCE compatibility.
     const int numChannels = juce::jmin(
         inputChannels,
-        buffer.getNumChannels(),
-        dryBuffer.getNumChannels(),
-        modDelayBuffer.getNumChannels()
+        juce::jmin(
+            buffer.getNumChannels(),
+            juce::jmin(
+                dryBuffer.getNumChannels(),
+                modDelayBuffer.getNumChannels()
+            )
+        )
     );
 
     if (numChannels <= 0)
@@ -463,9 +469,7 @@ void MODTIONAudioProcessor::processBlock(
 
                 float signal = dry * (1.0f + globalDrive * 2.0f);
 
-                // ------------------------------------------------
                 // MOD DIST
-                // ------------------------------------------------
                 if (modEnabled && !modBypassed)
                 {
                     float modSignal = signal;
@@ -486,8 +490,6 @@ void MODTIONAudioProcessor::processBlock(
 
                         case 1: // Pitch Pulse: pitch + tremolo
                         {
-                            // Pitch movement through modulated delay.
-                            // The delay variation creates vibrato.
                             const float pitchAmount =
                                 std::abs(modPitch - 5.0f) / 5.0f;
 
@@ -532,7 +534,6 @@ void MODTIONAudioProcessor::processBlock(
                             const float pitchSignal =
                                 sampleA + (sampleB - sampleA) * fraction;
 
-                            // Tremolo runs together with pitch modulation.
                             const float tremoloDepth = modDepth * 0.5f;
 
                             const float tremoloGain =
@@ -578,7 +579,6 @@ void MODTIONAudioProcessor::processBlock(
                         }
                     }
 
-                    // MOD DIST tone control
                     const float modCutoff =
                         500.0f + modTone * 17500.0f;
 
@@ -594,9 +594,7 @@ void MODTIONAudioProcessor::processBlock(
                         + modSignal * modMix;
                 }
 
-                // ------------------------------------------------
                 // CLASSIC DIST
-                // ------------------------------------------------
                 if (classicEnabled && !classicBypassed)
                 {
                     float classicSignal = signal;
@@ -664,9 +662,7 @@ void MODTIONAudioProcessor::processBlock(
                         + classicSignal * classicMix;
                 }
 
-                // ------------------------------------------------
                 // OUTPUT
-                // ------------------------------------------------
                 const float wet =
                     signal * outputGain * masterOutput;
 
@@ -683,7 +679,6 @@ void MODTIONAudioProcessor::processBlock(
                 );
             }
 
-            // Advance delay write position and LFO once per sample.
             modDelayWritePosition =
                 (modDelayWritePosition + 1) % delayCapacity;
 
