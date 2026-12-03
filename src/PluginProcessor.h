@@ -93,6 +93,36 @@ private:
     float modToneState[2] = { 0.0f, 0.0f };
     float classicToneState[2] = { 0.0f, 0.0f };
 
+    // --- NEW SMOOTHERS FOR MOD DIST ---
+    std::atomic<float>* modPitchParam = nullptr;
+    std::atomic<float>* modRateParam = nullptr;
+    std::atomic<float>* modDepthParam = nullptr;
+    std::atomic<float>* modDriveParam = nullptr;
+    std::atomic<float>* modToneParam = nullptr;
+    std::atomic<float>* modMixParam = nullptr;
+
+    juce::LinearSmoothedValue<float> modPitchSmoother;
+    juce::LinearSmoothedValue<float> modRateSmoother;
+    juce::LinearSmoothedValue<float> modDepthSmoother;
+    juce::LinearSmoothedValue<float> modDriveSmoother;
+    juce::LinearSmoothedValue<float> modToneSmoother;
+    juce::LinearSmoothedValue<float> modMixSmoother;
+
+    // --- NEW SMOOTHERS FOR CLASSIC DIST ---
+    std::atomic<float>* clsDriveParam = nullptr;
+    std::atomic<float>* clsToneParam = nullptr;
+    std::atomic<float>* clsBiasParam = nullptr;
+    std::atomic<float>* clsBodyParam = nullptr;
+    std::atomic<float>* clsMixParam = nullptr;
+    std::atomic<float>* masterOutputParam = nullptr;
+
+    juce::LinearSmoothedValue<float> clsDriveSmoother;
+    juce::LinearSmoothedValue<float> clsToneSmoother;
+    juce::LinearSmoothedValue<float> clsBiasSmoother;
+    juce::LinearSmoothedValue<float> clsBodySmoother;
+    juce::LinearSmoothedValue<float> clsMixSmoother;
+    juce::LinearSmoothedValue<float> masterOutputSmoother;
+
     std::atomic<float> outputPeakLeft { 0.0f };
     std::atomic<float> outputPeakRight { 0.0f };
 
