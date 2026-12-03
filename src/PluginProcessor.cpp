@@ -1,4 +1,3 @@
-
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cmath>
@@ -98,6 +97,21 @@ MODTIONAudioProcessor::MODTIONAudioProcessor()
     driveParam = apvts.getRawParameterValue("DRIVE");
     outputParam = apvts.getRawParameterValue("OUTPUT");
     bypassParam = apvts.getRawParameterValue("BYPASS");
+
+    // Initialize new parameter pointers
+    modPitchParam = apvts.getRawParameterValue("mod_pitch");
+    modRateParam = apvts.getRawParameterValue("mod_rate");
+    modDepthParam = apvts.getRawParameterValue("mod_depth");
+    modDriveParam = apvts.getRawParameterValue("mod_drive");
+    modToneParam = apvts.getRawParameterValue("mod_tone");
+    modMixParam = apvts.getRawParameterValue("mod_mix");
+
+    clsDriveParam = apvts.getRawParameterValue("cls_drive");
+    clsToneParam = apvts.getRawParameterValue("cls_tone");
+    clsBiasParam = apvts.getRawParameterValue("cls_bias");
+    clsBodyParam = apvts.getRawParameterValue("cls_body");
+    clsMixParam = apvts.getRawParameterValue("cls_mix");
+    masterOutputParam = apvts.getRawParameterValue("master_output");
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout
@@ -220,6 +234,38 @@ void MODTIONAudioProcessor::prepareToPlay(
     bypassSmoother.setCurrentAndTargetValue(initialBypass);
     lastBypassTargetState = initialBypass > 0.5f;
 
+    // Initialize new smoothers (20ms smoothing time)
+    const double smoothTime = 0.02;
+
+    modPitchSmoother.reset(safeSampleRate, smoothTime);
+    modRateSmoother.reset(safeSampleRate, smoothTime);
+    modDepthSmoother.reset(safeSampleRate, smoothTime);
+    modDriveSmoother.reset(safeSampleRate, smoothTime);
+    modToneSmoother.reset(safeSampleRate, smoothTime);
+    modMixSmoother.reset(safeSampleRate, smoothTime);
+
+    clsDriveSmoother.reset(safeSampleRate, smoothTime);
+    clsToneSmoother.reset(safeSampleRate, smoothTime);
+    clsBiasSmoother.reset(safeSampleRate, smoothTime);
+    clsBodySmoother.reset(safeSampleRate, smoothTime);
+    clsMixSmoother.reset(safeSampleRate, smoothTime);
+    masterOutputSmoother.reset(safeSampleRate, smoothTime);
+
+    // Set initial values to avoid jumps on start
+    if (modPitchParam) modPitchSmoother.setCurrentAndTargetValue(modPitchParam->load());
+    if (modRateParam) modRateSmoother.setCurrentAndTargetValue(modRateParam->load());
+    if (modDepthParam) modDepthSmoother.setCurrentAndTargetValue(modDepthParam->load());
+    if (modDriveParam) modDriveSmoother.setCurrentAndTargetValue(modDriveParam->load());
+    if (modToneParam) modToneSmoother.setCurrentAndTargetValue(modToneParam->load());
+    if (modMixParam) modMixSmoother.setCurrentAndTargetValue(modMixParam->load());
+
+    if (clsDriveParam) clsDriveSmoother.setCurrentAndTargetValue(clsDriveParam->load());
+    if (clsToneParam) clsToneSmoother.setCurrentAndTargetValue(clsToneParam->load());
+    if (clsBiasParam) clsBiasSmoother.setCurrentAndTargetValue(clsBiasParam->load());
+    if (clsBodyParam) clsBodySmoother.setCurrentAndTargetValue(clsBodyParam->load());
+    if (clsMixParam) clsMixSmoother.setCurrentAndTargetValue(clsMixParam->load());
+    if (masterOutputParam) masterOutputSmoother.setCurrentAndTargetValue(masterOutputParam->load());
+
     const int maxChannels = juce::jmax(
         1,
         juce::jmax(
@@ -305,7 +351,6 @@ void MODTIONAudioProcessor::processBlock(
         || modDelayBuffer.getNumSamples() <= 0)
         return;
 
-    // Safe nested jmin calls for JUCE compatibility.
     const int numChannels = juce::jmin(
         inputChannels,
         juce::jmin(
@@ -325,7 +370,7 @@ void MODTIONAudioProcessor::processBlock(
         getSampleRate()
     );
 
-    // Global controls
+    // Global controls targets
     const float driveTarget =
         driveParam != nullptr ? driveParam->load() : 0.0f;
 
@@ -350,7 +395,22 @@ void MODTIONAudioProcessor::processBlock(
         lastBypassTargetState = bypassTarget;
     }
 
-    // MOD DIST parameters
+    // --- UPDATE TARGETS FOR NEW SMOOTHERS (Once per block) ---
+    if (modPitchParam) modPitchSmoother.setTargetValue(modPitchParam->load());
+    if (modRateParam) modRateSmoother.setTargetValue(modRateParam->load());
+    if (modDepthParam) modDepthSmoother.setTargetValue(modDepthParam->load());
+    if (modDriveParam) modDriveSmoother.setTargetValue(modDriveParam->load());
+    if (modToneParam) modToneSmoother.setTargetValue(modToneParam->load());
+    if (modMixParam) modMixSmoother.setTargetValue(modMixParam->load());
+
+    if (clsDriveParam) clsDriveSmoother.setTargetValue(clsDriveParam->load());
+    if (clsToneParam) clsToneSmoother.setTargetValue(clsToneParam->load());
+    if (clsBiasParam) clsBiasSmoother.setTargetValue(clsBiasParam->load());
+    if (clsBodyParam) clsBodySmoother.setTargetValue(clsBodyParam->load());
+    if (clsMixParam) clsMixSmoother.setTargetValue(clsMixParam->load());
+    if (masterOutputParam) masterOutputSmoother.setTargetValue(masterOutputParam->load());
+
+    // MOD DIST parameters (Read raw for logic flags, smoothed for DSP)
     const bool modEnabled =
         readParameter(apvts, "mod_on", 1.0f) > 0.5f;
 
@@ -365,14 +425,7 @@ void MODTIONAudioProcessor::processBlock(
         readParameter(apvts, "mod_char", 0.0f)
     );
 
-    const float modPitch = readParameter(apvts, "mod_pitch", 5.0f);
-    const float modRate = readParameter(apvts, "mod_rate", 0.0f);
-    const float modDepth = readParameter(apvts, "mod_depth", 0.0f) / 10.0f;
-    const float modDrive = readParameter(apvts, "mod_drive", 0.0f) / 10.0f;
-    const float modTone = readParameter(apvts, "mod_tone", 0.0f) / 10.0f;
-    const float modMix = readParameter(apvts, "mod_mix", 0.0f) / 10.0f;
-
-    // CLASSIC DIST parameters
+    // CLASSIC DIST parameters (Read raw for logic flags)
     const bool classicEnabled =
         readParameter(apvts, "cls_on", 1.0f) > 0.5f;
 
@@ -386,32 +439,6 @@ void MODTIONAudioProcessor::processBlock(
     const int classicCharacter = juce::roundToInt(
         readParameter(apvts, "cls_char", 0.0f)
     );
-
-    const float classicDrive =
-        readParameter(apvts, "cls_drive", 0.0f) / 10.0f;
-
-    const float classicTone =
-        readParameter(apvts, "cls_tone", 0.0f) / 10.0f;
-
-    const float classicBias =
-        readParameter(apvts, "cls_bias", 0.0f) / 10.0f;
-
-    const float classicBody =
-        readParameter(apvts, "cls_body", 0.0f) / 10.0f;
-
-    const float classicMix =
-        readParameter(apvts, "cls_mix", 0.0f) / 10.0f;
-
-    const float masterOutput = clamp01(
-        readParameter(apvts, "master_output", 10.0f) / 10.0f
-    );
-
-    // Pitch Pulse LFO rate: approximately 0.1–12 Hz.
-    const float lfoRate =
-        0.1f * std::pow(120.0f, modRate / 10.0f);
-
-    const double phaseIncrement =
-        static_cast<double>(lfoRate / sampleRate);
 
     const int delayCapacity = modDelayBuffer.getNumSamples();
 
@@ -440,9 +467,33 @@ void MODTIONAudioProcessor::processBlock(
         {
             const int sampleIndex = samplesProcessed + i;
 
+            // --- GET SMOOTHED VALUES (Once per sample, before channel loop) ---
             const float globalDrive = driveSmoother.getNextValue();
             const float outputGain = outputSmoother.getNextValue();
             const float bypassMix = bypassSmoother.getNextValue();
+
+            const float sModPitch = modPitchSmoother.getNextValue();
+            const float sModRate = modRateSmoother.getNextValue();
+            const float sModDepth = modDepthSmoother.getNextValue();
+            const float sModDrive = modDriveSmoother.getNextValue();
+            const float sModTone = modToneSmoother.getNextValue();
+            const float sModMix = modMixSmoother.getNextValue();
+
+            const float sClsDrive = clsDriveSmoother.getNextValue();
+            const float sClsTone = clsToneSmoother.getNextValue();
+            const float sClsBias = clsBiasSmoother.getNextValue();
+            const float sClsBody = clsBodySmoother.getNextValue();
+            const float sClsMix = clsMixSmoother.getNextValue();
+            
+            const float rawMasterOut = masterOutputSmoother.getNextValue();
+            const float sMasterOutput = clamp01(rawMasterOut / 10.0f);
+
+            // LFO calculation using smoothed rate
+            const float lfoRate =
+                0.1f * std::pow(120.0f, sModRate / 10.0f);
+
+            const double phaseIncrement =
+                static_cast<double>(lfoRate / sampleRate);
 
             const float globalDryGain = bypassMix;
             const float globalWetGain = 1.0f - bypassMix;
@@ -474,12 +525,18 @@ void MODTIONAudioProcessor::processBlock(
                 {
                     float modSignal = signal;
 
+                    // Normalized smoothed values for DSP
+                    const float normModDepth = sModDepth / 10.0f;
+                    const float normModDrive = sModDrive / 10.0f;
+                    const float normModTone = sModTone / 10.0f;
+                    const float normModMix = sModMix / 10.0f;
+
                     switch (modMode)
                     {
                         case 0: // Tonal Drive
                         {
                             const float driven =
-                                modSignal * (1.0f + modDrive * 9.0f);
+                                modSignal * (1.0f + normModDrive * 9.0f);
 
                             modSignal = applyCharacter(
                                 driven,
@@ -491,10 +548,10 @@ void MODTIONAudioProcessor::processBlock(
                         case 1: // Pitch Pulse: pitch + tremolo
                         {
                             const float pitchAmount =
-                                std::abs(modPitch - 5.0f) / 5.0f;
+                                std::abs(sModPitch - 5.0f) / 5.0f;
 
                             const float delayModulation =
-                                modDepth * pitchAmount
+                                normModDepth * pitchAmount
                                 * static_cast<float>(sampleRate * 0.004);
 
                             const float baseDelay =
@@ -534,7 +591,7 @@ void MODTIONAudioProcessor::processBlock(
                             const float pitchSignal =
                                 sampleA + (sampleB - sampleA) * fraction;
 
-                            const float tremoloDepth = modDepth * 0.5f;
+                            const float tremoloDepth = normModDepth * 0.5f;
 
                             const float tremoloGain =
                                 1.0f - tremoloDepth * (0.5f + 0.5f * lfo);
@@ -553,7 +610,7 @@ void MODTIONAudioProcessor::processBlock(
                         {
                             modSignal = applyWavefold(
                                 modSignal,
-                                modDrive
+                                normModDrive
                             );
 
                             modSignal = applyCharacter(
@@ -568,7 +625,7 @@ void MODTIONAudioProcessor::processBlock(
                         {
                             modSignal = applyFuzz(
                                 modSignal,
-                                modDrive
+                                normModDrive
                             );
 
                             modSignal = applyCharacter(
@@ -580,7 +637,7 @@ void MODTIONAudioProcessor::processBlock(
                     }
 
                     const float modCutoff =
-                        500.0f + modTone * 17500.0f;
+                        500.0f + normModTone * 17500.0f;
 
                     modSignal = onePoleLowPass(
                         modSignal,
@@ -590,8 +647,8 @@ void MODTIONAudioProcessor::processBlock(
                     );
 
                     signal =
-                        signal * (1.0f - modMix)
-                        + modSignal * modMix;
+                        signal * (1.0f - normModMix)
+                        + modSignal * normModMix;
                 }
 
                 // CLASSIC DIST
@@ -599,17 +656,24 @@ void MODTIONAudioProcessor::processBlock(
                 {
                     float classicSignal = signal;
 
+                    // Normalized smoothed values for DSP
+                    const float normClsDrive = sClsDrive / 10.0f;
+                    const float normClsTone = sClsTone / 10.0f;
+                    const float normClsBias = sClsBias / 10.0f;
+                    const float normClsBody = sClsBody / 10.0f;
+                    const float normClsMix = sClsMix / 10.0f;
+
                     const float biasAmount =
-                        (classicBias - 0.5f) * 0.6f;
+                        (normClsBias - 0.5f) * 0.6f;
 
                     const float bodyGain =
-                        0.75f + classicBody * 0.75f;
+                        0.75f + normClsBody * 0.75f;
 
                     classicSignal =
                         (classicSignal + biasAmount) * bodyGain;
 
                     const float classicDriveAmount =
-                        1.0f + classicDrive * 14.0f;
+                        1.0f + normClsDrive * 14.0f;
 
                     classicSignal *= classicDriveAmount;
 
@@ -648,7 +712,7 @@ void MODTIONAudioProcessor::processBlock(
                     }
 
                     const float classicCutoff =
-                        500.0f + classicTone * 17500.0f;
+                        500.0f + normClsTone * 17500.0f;
 
                     classicSignal = onePoleLowPass(
                         classicSignal,
@@ -658,13 +722,13 @@ void MODTIONAudioProcessor::processBlock(
                     );
 
                     signal =
-                        signal * (1.0f - classicMix)
-                        + classicSignal * classicMix;
+                        signal * (1.0f - normClsMix)
+                        + classicSignal * normClsMix;
                 }
 
                 // OUTPUT
                 const float wet =
-                    signal * outputGain * masterOutput;
+                    signal * outputGain * sMasterOutput;
 
                 const float finalSample =
                     dry * globalDryGain
