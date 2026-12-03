@@ -76,3 +76,4 @@ target_link_libraries(MODTION
 
 # Generate JuceHeader.h
 juce_generate_juce_header(MODTION)
+
