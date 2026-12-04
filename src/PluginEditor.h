@@ -31,12 +31,9 @@ public:
     ) override;
 };
 
-// Special LookAndFeel for Global Bypass button with colored LEDs
 class MODTIONLedButtonLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    MODTIONLedButtonLookAndFeel() {}
-
     void drawButtonBackground(
         juce::Graphics& g,
         juce::Button& button,
@@ -80,17 +77,13 @@ private:
     MODTIONFootswitchLookAndFeel footswitchLookAndFeel;
     MODTIONLedButtonLookAndFeel ledButtonLookAndFeel;
 
-    // Existing controls (Some hidden/repurposed)
-    juce::Slider driveSlider;
-    juce::Slider outputSlider;
+    // --------------------------------------------------------
+    // MAIN HEADER AND DISPLAY
+    // --------------------------------------------------------
 
     juce::Label titleLabel;
     juce::Label manufacturerLabel;
-    juce::Label driveLabel;
-    juce::Label outputLabel;
-    juce::Label bypassLabel;
 
-    juce::TextButton bypassButton; // Now serves as Global Bypass
     juce::TextButton previousPageButton;
     juce::TextButton nextPageButton;
 
@@ -101,81 +94,198 @@ private:
     juce::TextButton scale90Button;
     juce::TextButton scale100Button;
 
-    std::unique_ptr<
-        juce::AudioProcessorValueTreeState::SliderAttachment
-    > driveAttachment;
+    // --------------------------------------------------------
+    // MOD DIST
+    // --------------------------------------------------------
+
+    juce::Slider modDriveSlider;
+    juce::Slider modMixSlider;
+
+    juce::Label modDriveLabel;
+    juce::Label modMixLabel;
+    juce::Label modTitleLabel;
+
+    juce::ComboBox modModeBox;
+    juce::ComboBox modCharacterBox;
+
+    juce::Label modModeLabel;
+    juce::Label modCharacterLabel;
+
+    juce::TextButton modOnButton;
+    juce::TextButton modBypassButton;
+
+    juce::Label modOnLabel;
+    juce::Label modBypassLabel;
 
     std::unique_ptr<
         juce::AudioProcessorValueTreeState::SliderAttachment
-    > outputAttachment;
+    > modDriveAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::SliderAttachment
+    > modMixAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::ComboBoxAttachment
+    > modModeAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::ComboBoxAttachment
+    > modCharacterAttachment;
 
     std::unique_ptr<
         juce::AudioProcessorValueTreeState::ButtonAttachment
-    > bypassAttachment;
+    > modOnAttachment;
 
-    // --- NEW CONTROLS: MOD DIST ---
-    juce::Slider modPitchSlider;
-    juce::Slider modRateSlider;
-    juce::Slider modDepthSlider;
-    juce::Slider modDriveSlider;
-    juce::Slider modToneSlider;
-    juce::Slider modMixSlider;
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::ButtonAttachment
+    > modBypassAttachment;
 
-    juce::Label modPitchLabel;
-    juce::Label modRateLabel;
-    juce::Label modDepthLabel;
-    juce::Label modDriveLabel;
-    juce::Label modToneLabel;
-    juce::Label modMixLabel;
+    // --------------------------------------------------------
+    // CLASSIC DIST
+    // --------------------------------------------------------
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modPitchAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modRateAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modDepthAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modDriveAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modToneAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modMixAttachment;
-
-    // --- NEW CONTROLS: CLASSIC DIST ---
     juce::Slider clsDriveSlider;
-    juce::Slider clsToneSlider;
-    juce::Slider clsBiasSlider;
-    juce::Slider clsBodySlider;
     juce::Slider clsMixSlider;
 
     juce::Label clsDriveLabel;
-    juce::Label clsToneLabel;
-    juce::Label clsBiasLabel;
-    juce::Label clsBodyLabel;
     juce::Label clsMixLabel;
+    juce::Label clsTitleLabel;
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsDriveAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsToneAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsBiasAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsBodyAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> clsMixAttachment;
+    juce::ComboBox clsModeBox;
+    juce::ComboBox clsCharacterBox;
+
+    juce::Label clsModeLabel;
+    juce::Label clsCharacterLabel;
+
+    juce::TextButton clsOnButton;
+    juce::TextButton clsBypassButton;
+
+    juce::Label clsOnLabel;
+    juce::Label clsBypassLabel;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::SliderAttachment
+    > clsDriveAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::SliderAttachment
+    > clsMixAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::ComboBoxAttachment
+    > clsModeAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::ComboBoxAttachment
+    > clsCharacterAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::ButtonAttachment
+    > clsOnAttachment;
+
+    std::unique_ptr<
+        juce::AudioProcessorValueTreeState::ButtonAttachment
+    > clsBypassAttachment;
+
+    // --------------------------------------------------------
+    // DISPLAY STATE
+    // --------------------------------------------------------
 
     DisplayPage currentPage = DisplayPage::Spectrum;
+
     float uiScale = 1.0f;
 
-    // VU meter fields
-    float displayPeakLeft = 0.0f;
-    float displayPeakRight = 0.0f;
     float displayPeakMono = 0.0f;
     double lastMeterUpdateMs = 0.0;
 
+    // --------------------------------------------------------
+    // METHODS
+    // --------------------------------------------------------
+
     void timerCallback() override;
+
     void setUiScale(float newScale);
     void changeDisplayPage(int direction);
 
-    // Drawing helpers
-    void drawDisplay(juce::Graphics& g, const juce::Rectangle<float>& area, bool pedalEnabled);
-    void drawDisplayContent(juce::Graphics& g, const juce::Rectangle<float>& area);
-    void drawSpectrum(juce::Graphics& g, const juce::Rectangle<float>& area);
-    void drawWaveform(juce::Graphics& g, const juce::Rectangle<float>& area);
-    void drawOscilloscope(juce::Graphics& g, const juce::Rectangle<float>& area);
-    void drawModulation(juce::Graphics& g, const juce::Rectangle<float>& area);
-    void drawRouting(juce::Graphics& g, const juce::Rectangle<float>& area);
-    void drawVU(juce::Graphics& g, const juce::Rectangle<float>& area);
+    void setupRotary(
+        juce::Slider& slider,
+        juce::Label& label,
+        const juce::String& labelText,
+        const juce::String& parameterID,
+        std::unique_ptr<
+            juce::AudioProcessorValueTreeState::SliderAttachment
+        >& attachment
+    );
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MODTIONAudioProcessorEditor)
+    void setupSelector(
+        juce::ComboBox& box,
+        juce::Label& label,
+        const juce::String& labelText,
+        const juce::StringArray& items,
+        const juce::String& parameterID,
+        std::unique_ptr<
+            juce::AudioProcessorValueTreeState::ComboBoxAttachment
+        >& attachment
+    );
+
+    void setupFootswitch(
+        juce::TextButton& button,
+        juce::Label& label,
+        const juce::String& buttonText,
+        const juce::String& labelText,
+        const juce::String& parameterID,
+        std::unique_ptr<
+            juce::AudioProcessorValueTreeState::ButtonAttachment
+        >& attachment
+    );
+
+    // --------------------------------------------------------
+    // DISPLAY DRAWING
+    // --------------------------------------------------------
+
+    void drawDisplay(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area,
+        bool enabled
+    );
+
+    void drawDisplayContent(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawSpectrum(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawWaveform(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawOscilloscope(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawModulation(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawRouting(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    void drawVU(
+        juce::Graphics& g,
+        const juce::Rectangle<float>& area
+    );
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(
+        MODTIONAudioProcessorEditor
+    )
 };
