@@ -10,8 +10,7 @@
 #include <cstdint>
 
 // ============================================================
-// MODTION CHAIN MODEL
-// Metadata only in this stage. It does not route audio.
+// MODTION EFFECT LIBRARY AND CHAIN MODEL
 // ============================================================
 
 namespace modtion
@@ -113,17 +112,11 @@ namespace modtion
             if (id == 0)
                 return false;
 
-            const float safeMix = juce::jlimit(
-                0.0f,
-                10.0f,
-                initialMix
-            );
-
             items[count++] = EffectInstance {
                 id,
                 type,
                 true,
-                safeMix
+                juce::jlimit(0.0f, 10.0f, initialMix)
             };
 
             if (newId != nullptr)
@@ -174,7 +167,6 @@ namespace modtion
             }
 
             items[destinationIndex] = moving;
-
             return true;
         }
 
@@ -203,12 +195,7 @@ namespace modtion
             if (index == count)
                 return false;
 
-            items[index].mix = juce::jlimit(
-                0.0f,
-                10.0f,
-                mix
-            );
-
+            items[index].mix = juce::jlimit(0.0f, 10.0f, mix);
             return true;
         }
 
@@ -313,9 +300,8 @@ public:
     int getDisplayPage() const noexcept;
 
     // --------------------------------------------------------
-    // CHAIN MODEL API
-    // Message Thread only.
-    // These methods do not change audio processing yet.
+    // EFFECT CHAIN API
+    // Message-thread access only.
     // --------------------------------------------------------
 
     int getChainSize() const noexcept;
@@ -353,25 +339,41 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout
     createParameterLayout();
 
-    // Chain metadata. Do not access from processBlock().
+    // --------------------------------------------------------
+    // CHAIN MODEL
+    // --------------------------------------------------------
+
+    static constexpr int maxAudioChainEffects = 10;
+
+    // UI/message-thread model.
     modtion::ChainModel chainModel;
 
-    // Global parameter pointers.
+    // Atomic snapshot read by the audio thread.
+    // No audio-thread access to ChainModel is permitted.
+    std::array<std::atomic<int>, maxAudioChainEffects>
+        audioChainTypes {};
+
+    std::array<std::atomic<float>, maxAudioChainEffects>
+        audioChainMix {};
+
+    std::array<std::atomic<bool>, maxAudioChainEffects>
+        audioChainEnabled {};
+
+    std::atomic<int> audioChainCount { 0 };
+
+    // Smooths chain slot Mix changes.
+    std::array<juce::LinearSmoothedValue<float>,
+               maxAudioChainEffects> chainMixSmoothers;
+
+    void publishChainSnapshot() noexcept;
+
+    // --------------------------------------------------------
+    // GLOBAL PARAMETERS
+    // --------------------------------------------------------
+
     std::atomic<float>* driveParam = nullptr;
     std::atomic<float>* outputParam = nullptr;
     std::atomic<float>* bypassParam = nullptr;
-
-    // Cached MOD DIST switches and selectors.
-    std::atomic<float>* modOnParam = nullptr;
-    std::atomic<float>* modBypassParam = nullptr;
-    std::atomic<float>* modModeParam = nullptr;
-    std::atomic<float>* modCharacterParam = nullptr;
-
-    // Cached CLASSIC DIST switches and selectors.
-    std::atomic<float>* clsOnParam = nullptr;
-    std::atomic<float>* clsBypassParam = nullptr;
-    std::atomic<float>* clsModeParam = nullptr;
-    std::atomic<float>* clsCharacterParam = nullptr;
 
     juce::SmoothedValue<
         float,
@@ -387,18 +389,15 @@ private:
 
     bool lastBypassTargetState = false;
 
-    juce::AudioBuffer<float> dryBuffer;
+    // --------------------------------------------------------
+    // MOD DIST PARAMETERS
+    // --------------------------------------------------------
 
-    // Pitch Pulse delay memory.
-    juce::AudioBuffer<float> modDelayBuffer;
-    int modDelayWritePosition = 0;
-    double modLfoPhase = 0.0;
+    std::atomic<float>* modOnParam = nullptr;
+    std::atomic<float>* modBypassParam = nullptr;
+    std::atomic<float>* modModeParam = nullptr;
+    std::atomic<float>* modCharacterParam = nullptr;
 
-    // Tone filter states.
-    float modToneState[2] = { 0.0f, 0.0f };
-    float classicToneState[2] = { 0.0f, 0.0f };
-
-    // MOD DIST smoothers.
     std::atomic<float>* modPitchParam = nullptr;
     std::atomic<float>* modRateParam = nullptr;
     std::atomic<float>* modDepthParam = nullptr;
@@ -413,12 +412,21 @@ private:
     juce::LinearSmoothedValue<float> modToneSmoother;
     juce::LinearSmoothedValue<float> modMixSmoother;
 
-    // CLASSIC DIST smoothers.
+    // --------------------------------------------------------
+    // CLASSIC DIST PARAMETERS
+    // --------------------------------------------------------
+
+    std::atomic<float>* clsOnParam = nullptr;
+    std::atomic<float>* clsBypassParam = nullptr;
+    std::atomic<float>* clsModeParam = nullptr;
+    std::atomic<float>* clsCharacterParam = nullptr;
+
     std::atomic<float>* clsDriveParam = nullptr;
     std::atomic<float>* clsToneParam = nullptr;
     std::atomic<float>* clsBiasParam = nullptr;
     std::atomic<float>* clsBodyParam = nullptr;
     std::atomic<float>* clsMixParam = nullptr;
+
     std::atomic<float>* masterOutputParam = nullptr;
 
     juce::LinearSmoothedValue<float> clsDriveSmoother;
@@ -427,6 +435,26 @@ private:
     juce::LinearSmoothedValue<float> clsBodySmoother;
     juce::LinearSmoothedValue<float> clsMixSmoother;
     juce::LinearSmoothedValue<float> masterOutputSmoother;
+
+    // --------------------------------------------------------
+    // AUDIO MEMORY
+    // --------------------------------------------------------
+
+    juce::AudioBuffer<float> dryBuffer;
+
+    // MOD DIST Pitch Pulse delay memory.
+    juce::AudioBuffer<float> modDelayBuffer;
+
+    int modDelayWritePosition = 0;
+    double modLfoPhase = 0.0;
+
+    // Tone filter states.
+    float modToneState[2] = { 0.0f, 0.0f };
+    float classicToneState[2] = { 0.0f, 0.0f };
+
+    // --------------------------------------------------------
+    // OUTPUT METERS AND UI STATE
+    // --------------------------------------------------------
 
     std::atomic<float> outputPeakLeft { 0.0f };
     std::atomic<float> outputPeakRight { 0.0f };
