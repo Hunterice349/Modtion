@@ -1,3 +1,4 @@
+
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -670,6 +671,7 @@ void MODTIONAudioProcessorEditor::setupFootswitch(
             juce::AudioProcessorValueTreeState::ButtonAttachment
         >(audioProcessor.apvts, parameterID, button);
 }
+
 // ============================================================
 // UNIVERSAL KNOBS
 // ============================================================
@@ -749,29 +751,25 @@ void MODTIONAudioProcessorEditor::assignUniversalKnobs(
     {
         parameterIDs = {
             "mod_pitch",
-            "mod_scale",
-            "mod_root",
             "mod_rate",
             "mod_depth",
             "mod_drive",
             "mod_tone",
             "mod_mix",
-            "", ""
+            "", "", "", ""
         };
 
         parameterNames = {
             "PITCH",
-            "SCALE",
-            "ROOT",
             "RATE",
             "DEPTH",
             "DRIVE",
             "TONE",
-            "MIX",
-            "", ""
+            "EFFECT MIX",
+            "", "", "", ""
         };
 
-        count = 8;
+        count = 6;
     }
     else if (effectType == modtion::EffectType::ClassicDist)
     {
@@ -789,7 +787,7 @@ void MODTIONAudioProcessorEditor::assignUniversalKnobs(
             "TONE",
             "BIAS",
             "BODY",
-            "MIX",
+            "EFFECT MIX",
             "", "", "", "", ""
         };
 
@@ -859,7 +857,12 @@ void MODTIONAudioProcessorEditor::updateSelectedEffectDisplay()
             "Add an effect to begin",
             juce::dontSendNotification);
 
-        clearUniversalKnobAttachments();
+        if (assignedEffectId != 0)
+        {
+            clearUniversalKnobAttachments();
+            assignedEffectId = 0;
+        }
+
         return;
     }
 
@@ -895,7 +898,12 @@ void MODTIONAudioProcessorEditor::updateSelectedEffectDisplay()
                 : "SELECTED EFFECT  /  DISABLED",
             juce::dontSendNotification);
 
-        assignUniversalKnobs(entry.type);
+        if (assignedEffectId != selectedEffectId)
+        {
+            assignUniversalKnobs(entry.type);
+            assignedEffectId = selectedEffectId;
+        }
+
         return;
     }
 
@@ -984,7 +992,7 @@ void MODTIONAudioProcessorEditor::setupChainControls()
 
         addAndMakeVisible(mixSlider);
 
-        mixLabel.setText("MIX 10.0", juce::dontSendNotification);
+        mixLabel.setText("SLOT MIX 10.0", juce::dontSendNotification);
         mixLabel.setJustificationType(juce::Justification::centred);
         mixLabel.setColour(
             juce::Label::textColourId,
@@ -1070,6 +1078,8 @@ void MODTIONAudioProcessorEditor::refreshChainControls()
     const int count = juce::jlimit(
         0, chainSlotCount, audioProcessor.getChainSize());
 
+    selectedChainIndex = -1;
+
     for (int i = 0; i < chainSlotCount; ++i)
     {
         const auto index = static_cast<std::size_t>(i);
@@ -1121,12 +1131,15 @@ void MODTIONAudioProcessorEditor::refreshChainControls()
             juce::dontSendNotification);
 
         mixLabel.setText(
-            "MIX " + juce::String(entry.mix, 1),
+            "SLOT MIX " + juce::String(entry.mix, 1),
             juce::dontSendNotification);
 
         if (entry.id == selectedEffectId)
             selectedChainIndex = i;
     }
+
+    if (selectedEffectId != 0 && selectedChainIndex < 0)
+        selectedEffectId = 0;
 
     chainStatusLabel.setText(
         "EFFECT CHAIN  /  "
@@ -1260,6 +1273,9 @@ void MODTIONAudioProcessorEditor::setChainEffectEnabled(
     int index,
     bool enabled)
 {
+    if (index < 0 || index >= chainSlotCount)
+        return;
+
     modtion::EffectInstance entry;
 
     if (!audioProcessor.getChainEntry(index, entry))
@@ -1280,6 +1296,9 @@ void MODTIONAudioProcessorEditor::setChainEffectMix(
     int index,
     float mix)
 {
+    if (index < 0 || index >= chainSlotCount)
+        return;
+
     if (!std::isfinite(mix))
         return;
 
@@ -1293,9 +1312,10 @@ void MODTIONAudioProcessorEditor::setChainEffectMix(
     audioProcessor.setChainEffectMix(entry.id, safeMix);
 
     chainMixLabels[static_cast<std::size_t>(index)].setText(
-        "MIX " + juce::String(safeMix, 1),
+        "SLOT MIX " + juce::String(safeMix, 1),
         juce::dontSendNotification);
 }
+
 // ============================================================
 // TIMER
 // ============================================================
@@ -1351,6 +1371,9 @@ void MODTIONAudioProcessorEditor::timerCallback()
 
 void MODTIONAudioProcessorEditor::setUiScale(float newScale)
 {
+    if (!std::isfinite(newScale))
+        return;
+
     uiScale = juce::jlimit(0.5f, 1.0f, newScale);
 
     audioProcessor.setUiScale(uiScale);
@@ -2012,6 +2035,7 @@ void MODTIONAudioProcessorEditor::drawVU(
             meterX, meterY, meterWidth, meterHeight),
         displayPeakMono);
 }
+
 // ============================================================
 // RESIZED
 // ============================================================
