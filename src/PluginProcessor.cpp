@@ -13,13 +13,41 @@ namespace
         return juce::jlimit(0.0f, 1.0f, value);
     }
 
-    float readParameter(
-        juce::AudioProcessorValueTreeState& state,
-        const juce::String& id,
-        float fallback = 0.0f)
+    int readChoiceParameter(
+        const std::atomic<float>* parameter,
+        int fallback,
+        int minimum,
+        int maximum) noexcept
     {
-        auto* parameter = state.getRawParameterValue(id);
-        return parameter != nullptr ? parameter->load() : fallback;
+        if (parameter == nullptr)
+            return fallback;
+
+        const float value =
+            parameter->load(std::memory_order_relaxed);
+
+        if (!std::isfinite(value))
+            return fallback;
+
+        return juce::jlimit(
+            minimum,
+            maximum,
+            juce::roundToInt(value)
+        );
+    }
+
+    bool readBoolParameter(
+        const std::atomic<float>* parameter,
+        bool fallback) noexcept
+    {
+        if (parameter == nullptr)
+            return fallback;
+
+        const float value =
+            parameter->load(std::memory_order_relaxed);
+
+        return std::isfinite(value)
+            ? value > 0.5f
+            : fallback;
     }
 
     float tubeShape(float input)
@@ -104,7 +132,12 @@ MODTIONAudioProcessor::MODTIONAudioProcessor()
     outputParam = apvts.getRawParameterValue("OUTPUT");
     bypassParam = apvts.getRawParameterValue("BYPASS");
 
-    // MOD DIST parameter pointers
+    // MOD DIST parameter pointers.
+    modOnParam = apvts.getRawParameterValue("mod_on");
+    modBypassParam = apvts.getRawParameterValue("mod_bypass");
+    modModeParam = apvts.getRawParameterValue("mod_mode");
+    modCharacterParam = apvts.getRawParameterValue("mod_char");
+
     modPitchParam = apvts.getRawParameterValue("mod_pitch");
     modRateParam = apvts.getRawParameterValue("mod_rate");
     modDepthParam = apvts.getRawParameterValue("mod_depth");
@@ -112,16 +145,21 @@ MODTIONAudioProcessor::MODTIONAudioProcessor()
     modToneParam = apvts.getRawParameterValue("mod_tone");
     modMixParam = apvts.getRawParameterValue("mod_mix");
 
-    // CLASSIC DIST parameter pointers
+    // CLASSIC DIST parameter pointers.
+    clsOnParam = apvts.getRawParameterValue("cls_on");
+    clsBypassParam = apvts.getRawParameterValue("cls_bypass");
+    clsModeParam = apvts.getRawParameterValue("cls_mode");
+    clsCharacterParam = apvts.getRawParameterValue("cls_char");
+
     clsDriveParam = apvts.getRawParameterValue("cls_drive");
     clsToneParam = apvts.getRawParameterValue("cls_tone");
     clsBiasParam = apvts.getRawParameterValue("cls_bias");
     clsBodyParam = apvts.getRawParameterValue("cls_body");
     clsMixParam = apvts.getRawParameterValue("cls_mix");
+
     masterOutputParam = apvts.getRawParameterValue("master_output");
 
     // Initial chain metadata mirrors the two existing legacy effects.
-    // Their current APVTS Mix defaults are both 0.
     // This does not change the actual DSP order or DSP behaviour.
     chainModel.add(
         modtion::EffectType::ModDist,
@@ -155,7 +193,7 @@ MODTIONAudioProcessor::createParameterLayout()
     layout.add(std::make_unique<juce::AudioParameterBool>(
         "BYPASS", "Bypass", false));
 
-    // MOD DIST
+    // MOD DIST.
     layout.add(std::make_unique<juce::AudioParameterBool>(
         "mod_on", "Mod On", true));
 
@@ -199,7 +237,7 @@ MODTIONAudioProcessor::createParameterLayout()
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "mod_mix", "Mod Mix", 0.0f, 10.0f, 0.0f));
 
-    // CLASSIC DIST
+    // CLASSIC DIST.
     layout.add(std::make_unique<juce::AudioParameterBool>(
         "cls_on", "Cls On", true));
 
@@ -268,7 +306,6 @@ void MODTIONAudioProcessor::prepareToPlay(
     bypassSmoother.setCurrentAndTargetValue(initialBypass);
     lastBypassTargetState = initialBypass > 0.5f;
 
-    // Initialize smoothers (20 ms)
     const double smoothTime = 0.02;
 
     modPitchSmoother.reset(safeSampleRate, smoothTime);
@@ -285,7 +322,6 @@ void MODTIONAudioProcessor::prepareToPlay(
     clsMixSmoother.reset(safeSampleRate, smoothTime);
     masterOutputSmoother.reset(safeSampleRate, smoothTime);
 
-    // Set initial values to avoid jumps on start.
     if (modPitchParam)
         modPitchSmoother.setCurrentAndTargetValue(modPitchParam->load());
 
@@ -340,7 +376,6 @@ void MODTIONAudioProcessor::prepareToPlay(
         false
     );
 
-    // Up to approximately 20 ms of delay memory.
     const int delayCapacity = juce::jmax(
         64,
         static_cast<int>(safeSampleRate * 0.02) + 16
@@ -442,7 +477,7 @@ void MODTIONAudioProcessor::processBlock(
         getSampleRate()
     );
 
-    // Global controls
+    // Global controls.
     const float driveTarget =
         driveParam != nullptr ? driveParam->load() : 0.0f;
 
@@ -504,34 +539,46 @@ void MODTIONAudioProcessor::processBlock(
     if (masterOutputParam)
         masterOutputSmoother.setTargetValue(masterOutputParam->load());
 
-    // MOD DIST flags and selectors
+    // MOD DIST flags and selectors.
     const bool modEnabled =
-        readParameter(apvts, "mod_on", 1.0f) > 0.5f;
+        readBoolParameter(modOnParam, true);
 
     const bool modBypassed =
-        readParameter(apvts, "mod_bypass", 0.0f) > 0.5f;
+        readBoolParameter(modBypassParam, false);
 
-    const int modMode = juce::roundToInt(
-        readParameter(apvts, "mod_mode", 0.0f)
+    const int modMode = readChoiceParameter(
+        modModeParam,
+        0,
+        0,
+        3
     );
 
-    const int modCharacter = juce::roundToInt(
-        readParameter(apvts, "mod_char", 0.0f)
+    const int modCharacter = readChoiceParameter(
+        modCharacterParam,
+        0,
+        0,
+        2
     );
 
-    // CLASSIC DIST flags and selectors
+    // CLASSIC DIST flags and selectors.
     const bool classicEnabled =
-        readParameter(apvts, "cls_on", 1.0f) > 0.5f;
+        readBoolParameter(clsOnParam, true);
 
     const bool classicBypassed =
-        readParameter(apvts, "cls_bypass", 0.0f) > 0.5f;
+        readBoolParameter(clsBypassParam, false);
 
-    const int classicMode = juce::roundToInt(
-        readParameter(apvts, "cls_mode", 0.0f)
+    const int classicMode = readChoiceParameter(
+        clsModeParam,
+        0,
+        0,
+        3
     );
 
-    const int classicCharacter = juce::roundToInt(
-        readParameter(apvts, "cls_char", 0.0f)
+    const int classicCharacter = readChoiceParameter(
+        clsCharacterParam,
+        0,
+        0,
+        2
     );
 
     const int delayCapacity = modDelayBuffer.getNumSamples();
@@ -561,7 +608,6 @@ void MODTIONAudioProcessor::processBlock(
         {
             const int sampleIndex = samplesProcessed + i;
 
-            // Get smoothed values once per sample.
             const float globalDrive = driveSmoother.getNextValue();
             const float outputGain = outputSmoother.getNextValue();
             const float bypassMix = bypassSmoother.getNextValue();
@@ -582,7 +628,6 @@ void MODTIONAudioProcessor::processBlock(
             const float rawMasterOut = masterOutputSmoother.getNextValue();
             const float sMasterOutput = clamp01(rawMasterOut / 10.0f);
 
-            // LFO
             const float lfoRate =
                 0.1f * std::pow(120.0f, sModRate / 10.0f);
 
@@ -600,7 +645,7 @@ void MODTIONAudioProcessor::processBlock(
                 )
             );
 
-            // Write all channels into the delay line before reading.
+            // Write all channels before reading the delay line.
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 const float input = dryBuffer.getSample(ch, i);
@@ -865,7 +910,7 @@ void MODTIONAudioProcessor::processBlock(
         samplesProcessed += chunkSize;
     }
 
-    // Output peak metering
+    // Output peak metering.
     float leftPeak = 0.0f;
     float rightPeak = 0.0f;
 
@@ -933,7 +978,6 @@ bool MODTIONAudioProcessor::isMidiEffect() const
 
 double MODTIONAudioProcessor::getTailLengthSeconds() const
 {
-    // Pitch Pulse has a maximum delay of approximately 10 ms.
     return 0.011;
 }
 
