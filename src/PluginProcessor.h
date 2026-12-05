@@ -29,7 +29,6 @@ namespace modtion
         const char* name;
     };
 
-    // Only effects that already exist in the current DSP.
     inline constexpr std::array<EffectDefinition, 2> effectLibrary {{
         {
             EffectType::ModDist,
@@ -230,8 +229,6 @@ namespace modtion
 
         std::uint32_t allocateId() noexcept
         {
-            // At most ten IDs are occupied, so eleven attempts
-            // are sufficient to find an unused non-zero ID.
             for (std::size_t attempt = 0;
                  attempt <= maxEffects;
                  ++attempt)
@@ -359,9 +356,22 @@ private:
     // Chain metadata. Do not access from processBlock().
     modtion::ChainModel chainModel;
 
+    // Global parameter pointers.
     std::atomic<float>* driveParam = nullptr;
     std::atomic<float>* outputParam = nullptr;
     std::atomic<float>* bypassParam = nullptr;
+
+    // Cached MOD DIST switches and selectors.
+    std::atomic<float>* modOnParam = nullptr;
+    std::atomic<float>* modBypassParam = nullptr;
+    std::atomic<float>* modModeParam = nullptr;
+    std::atomic<float>* modCharacterParam = nullptr;
+
+    // Cached CLASSIC DIST switches and selectors.
+    std::atomic<float>* clsOnParam = nullptr;
+    std::atomic<float>* clsBypassParam = nullptr;
+    std::atomic<float>* clsModeParam = nullptr;
+    std::atomic<float>* clsCharacterParam = nullptr;
 
     juce::SmoothedValue<
         float,
@@ -379,16 +389,16 @@ private:
 
     juce::AudioBuffer<float> dryBuffer;
 
-    // Pitch Pulse delay memory
+    // Pitch Pulse delay memory.
     juce::AudioBuffer<float> modDelayBuffer;
     int modDelayWritePosition = 0;
     double modLfoPhase = 0.0;
 
-    // Tone filter states
+    // Tone filter states.
     float modToneState[2] = { 0.0f, 0.0f };
     float classicToneState[2] = { 0.0f, 0.0f };
 
-    // MOD DIST smoothers
+    // MOD DIST smoothers.
     std::atomic<float>* modPitchParam = nullptr;
     std::atomic<float>* modRateParam = nullptr;
     std::atomic<float>* modDepthParam = nullptr;
@@ -403,7 +413,7 @@ private:
     juce::LinearSmoothedValue<float> modToneSmoother;
     juce::LinearSmoothedValue<float> modMixSmoother;
 
-    // CLASSIC DIST smoothers
+    // CLASSIC DIST smoothers.
     std::atomic<float>* clsDriveParam = nullptr;
     std::atomic<float>* clsToneParam = nullptr;
     std::atomic<float>* clsBiasParam = nullptr;
