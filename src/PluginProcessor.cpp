@@ -8,7 +8,7 @@ namespace
 {
     constexpr float pi = 3.14159265358979323846f;
 
-    float clamp01(float value)
+    float clamp01(float value) noexcept
     {
         return juce::jlimit(0.0f, 1.0f, value);
     }
@@ -22,8 +22,8 @@ namespace
         if (parameter == nullptr)
             return fallback;
 
-        const float value =
-            parameter->load(std::memory_order_relaxed);
+        const float value = parameter->load(
+            std::memory_order_relaxed);
 
         if (!std::isfinite(value))
             return fallback;
@@ -31,8 +31,7 @@ namespace
         return juce::jlimit(
             minimum,
             maximum,
-            juce::roundToInt(value)
-        );
+            juce::roundToInt(value));
     }
 
     bool readBoolParameter(
@@ -42,31 +41,31 @@ namespace
         if (parameter == nullptr)
             return fallback;
 
-        const float value =
-            parameter->load(std::memory_order_relaxed);
+        const float value = parameter->load(
+            std::memory_order_relaxed);
 
         return std::isfinite(value)
             ? value > 0.5f
             : fallback;
     }
 
-    float tubeShape(float input)
+    float tubeShape(float input) noexcept
     {
         return std::tanh(input * 1.5f) / std::tanh(1.5f);
     }
 
-    float digitalShape(float input)
+    float digitalShape(float input) noexcept
     {
         return juce::jlimit(-1.0f, 1.0f, input);
     }
 
-    float hybridShape(float input)
+    float hybridShape(float input) noexcept
     {
         return 0.5f * tubeShape(input)
              + 0.5f * digitalShape(input);
     }
 
-    float applyCharacter(float input, int character)
+    float applyCharacter(float input, int character) noexcept
     {
         switch (character)
         {
@@ -76,7 +75,7 @@ namespace
         }
     }
 
-    float applyWavefold(float input, float amount)
+    float applyWavefold(float input, float amount) noexcept
     {
         const float drive = 1.0f + amount * 7.0f;
         const float x = input * drive;
@@ -84,7 +83,7 @@ namespace
         return std::asin(std::sin(x)) * (2.0f / pi);
     }
 
-    float applyFuzz(float input, float amount)
+    float applyFuzz(float input, float amount) noexcept
     {
         const float drive = 1.0f + amount * 12.0f;
         return std::tanh(input * drive);
@@ -93,20 +92,8 @@ namespace
     float onePoleLowPass(
         float input,
         float& state,
-        float cutoff,
-        float sampleRate)
+        float coefficient) noexcept
     {
-        cutoff = juce::jlimit(
-            20.0f,
-            sampleRate * 0.45f,
-            cutoff
-        );
-
-        const float coefficient =
-            1.0f - std::exp(
-                -2.0f * pi * cutoff / sampleRate
-            );
-
         state += coefficient * (input - state);
         return state;
     }
@@ -132,7 +119,6 @@ MODTIONAudioProcessor::MODTIONAudioProcessor()
     outputParam = apvts.getRawParameterValue("OUTPUT");
     bypassParam = apvts.getRawParameterValue("BYPASS");
 
-    // MOD DIST parameter pointers.
     modOnParam = apvts.getRawParameterValue("mod_on");
     modBypassParam = apvts.getRawParameterValue("mod_bypass");
     modModeParam = apvts.getRawParameterValue("mod_mode");
@@ -145,7 +131,6 @@ MODTIONAudioProcessor::MODTIONAudioProcessor()
     modToneParam = apvts.getRawParameterValue("mod_tone");
     modMixParam = apvts.getRawParameterValue("mod_mix");
 
-    // CLASSIC DIST parameter pointers.
     clsOnParam = apvts.getRawParameterValue("cls_on");
     clsBypassParam = apvts.getRawParameterValue("cls_bypass");
     clsModeParam = apvts.getRawParameterValue("cls_mode");
@@ -159,24 +144,25 @@ MODTIONAudioProcessor::MODTIONAudioProcessor()
 
     masterOutputParam = apvts.getRawParameterValue("master_output");
 
-    // Initial chain metadata mirrors the two existing legacy effects.
-    // This does not change the actual DSP order or DSP behaviour.
+    // Start with the two currently implemented effects.
+    // Chain Mix starts at 10 so the existing APVTS Mix controls
+    // retain their original behaviour.
     chainModel.add(
         modtion::EffectType::ModDist,
         nullptr,
-        0.0f
-    );
+        10.0f);
 
     chainModel.add(
         modtion::EffectType::ClassicDist,
         nullptr,
-        0.0f
-    );
+        10.0f);
+
+    publishChainSnapshot();
 }
 
 // ============================================================
 // PARAMETER LAYOUT
-// Keep all existing parameter IDs, types, ranges and defaults.
+// Existing parameter IDs and ranges are preserved.
 // ============================================================
 
 juce::AudioProcessorValueTreeState::ParameterLayout
@@ -211,7 +197,9 @@ MODTIONAudioProcessor::createParameterLayout()
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         "mod_char", "Mod Char",
-        juce::StringArray { "Tube", "Digital", "Hybrid" }, 0));
+        juce::StringArray {
+            "Tube", "Digital", "Hybrid"
+        }, 0));
 
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "mod_pitch", "Mod Pitch", 0.0f, 10.0f, 5.0f));
@@ -255,7 +243,9 @@ MODTIONAudioProcessor::createParameterLayout()
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         "cls_char", "Cls Char",
-        juce::StringArray { "Tube", "Digital", "Hybrid" }, 0));
+        juce::StringArray {
+            "Tube", "Digital", "Hybrid"
+        }, 0));
 
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "cls_drive", "Cls Drive", 0.0f, 10.0f, 0.0f));
@@ -279,6 +269,45 @@ MODTIONAudioProcessor::createParameterLayout()
 }
 
 // ============================================================
+// CHAIN SNAPSHOT
+// ============================================================
+
+void MODTIONAudioProcessor::publishChainSnapshot() noexcept
+{
+    const int count = juce::jlimit(
+        0,
+        maxAudioChainEffects,
+        static_cast<int>(chainModel.size()));
+
+    for (int i = 0; i < count; ++i)
+    {
+        modtion::EffectInstance entry;
+
+        if (!chainModel.getAt(
+                static_cast<std::size_t>(i),
+                entry))
+        {
+            continue;
+        }
+
+        audioChainTypes[static_cast<std::size_t>(i)].store(
+            static_cast<int>(entry.type),
+            std::memory_order_relaxed);
+
+        audioChainMix[static_cast<std::size_t>(i)].store(
+            clamp01(entry.mix / 10.0f),
+            std::memory_order_relaxed);
+
+        audioChainEnabled[static_cast<std::size_t>(i)].store(
+            entry.enabled,
+            std::memory_order_relaxed);
+    }
+
+    // Publish count after the slot data.
+    audioChainCount.store(count, std::memory_order_release);
+}
+
+// ============================================================
 // PREPARE TO PLAY
 // ============================================================
 
@@ -287,26 +316,23 @@ void MODTIONAudioProcessor::prepareToPlay(
     int samplesPerBlock)
 {
     const double safeSampleRate = juce::jmax(1.0, sampleRate);
+    const double smoothTime = 0.02;
 
     driveSmoother.reset(safeSampleRate, 0.05);
     outputSmoother.reset(safeSampleRate, 0.05);
     bypassSmoother.reset(safeSampleRate, 0.1);
 
     driveSmoother.setCurrentAndTargetValue(
-        driveParam != nullptr ? driveParam->load() : 0.0f
-    );
+        driveParam != nullptr ? driveParam->load() : 0.0f);
 
     outputSmoother.setCurrentAndTargetValue(
-        outputParam != nullptr ? outputParam->load() : 1.0f
-    );
+        outputParam != nullptr ? outputParam->load() : 1.0f);
 
     const float initialBypass =
         bypassParam != nullptr ? bypassParam->load() : 0.0f;
 
     bypassSmoother.setCurrentAndTargetValue(initialBypass);
     lastBypassTargetState = initialBypass > 0.5f;
-
-    const double smoothTime = 0.02;
 
     modPitchSmoother.reset(safeSampleRate, smoothTime);
     modRateSmoother.reset(safeSampleRate, smoothTime);
@@ -356,15 +382,28 @@ void MODTIONAudioProcessor::prepareToPlay(
         clsMixSmoother.setCurrentAndTargetValue(clsMixParam->load());
 
     if (masterOutputParam)
-        masterOutputSmoother.setCurrentAndTargetValue(masterOutputParam->load());
+        masterOutputSmoother.setCurrentAndTargetValue(
+            masterOutputParam->load());
+
+    for (int i = 0; i < maxAudioChainEffects; ++i)
+    {
+        chainMixSmoothers[static_cast<std::size_t>(i)].reset(
+            safeSampleRate,
+            smoothTime);
+
+        const float initialMix = audioChainMix[
+            static_cast<std::size_t>(i)].load(
+                std::memory_order_relaxed);
+
+        chainMixSmoothers[static_cast<std::size_t>(i)]
+            .setCurrentAndTargetValue(initialMix);
+    }
 
     const int maxChannels = juce::jmax(
         1,
         juce::jmax(
             getTotalNumInputChannels(),
-            getTotalNumOutputChannels()
-        )
-    );
+            getTotalNumOutputChannels()));
 
     const int safeBlockSize = juce::jmax(1, samplesPerBlock + 64);
 
@@ -373,21 +412,18 @@ void MODTIONAudioProcessor::prepareToPlay(
         safeBlockSize,
         false,
         true,
-        false
-    );
+        false);
 
     const int delayCapacity = juce::jmax(
         64,
-        static_cast<int>(safeSampleRate * 0.02) + 16
-    );
+        static_cast<int>(safeSampleRate * 0.02) + 16);
 
     modDelayBuffer.setSize(
         maxChannels,
         delayCapacity,
         false,
         true,
-        false
-    );
+        false);
 
     modDelayBuffer.clear();
 
@@ -399,6 +435,8 @@ void MODTIONAudioProcessor::prepareToPlay(
         modToneState[ch] = 0.0f;
         classicToneState[ch] = 0.0f;
     }
+
+    publishChainSnapshot();
 }
 
 // ============================================================
@@ -428,6 +466,173 @@ bool MODTIONAudioProcessor::isBusesLayoutSupported(
     }
 
     return output == input;
+}
+
+// ============================================================
+// MOD DIST DSP
+// ============================================================
+
+static float processModDistSample(
+    float input,
+    int channel,
+    int mode,
+    int character,
+    float pitch,
+    float depth,
+    float drive,
+    float toneCoefficient,
+    float lfo,
+    double sampleRate,
+    juce::AudioBuffer<float>& delayBuffer,
+    int delayWritePosition,
+    float& toneState) noexcept
+{
+    const int delayCapacity = delayBuffer.getNumSamples();
+
+    if (delayCapacity < 4)
+        return input;
+
+    float output = input;
+
+    const float normDepth = clamp01(depth / 10.0f);
+    const float normDrive = clamp01(drive / 10.0f);
+
+    switch (mode)
+    {
+        case 0: // Tonal Drive
+        {
+            const float driven =
+                output * (1.0f + normDrive * 9.0f);
+
+            output = applyCharacter(driven, character);
+            break;
+        }
+
+        case 1: // Pitch Pulse
+        {
+            const float pitchAmount =
+                std::abs(pitch - 5.0f) / 5.0f;
+
+            const float delayModulation =
+                normDepth
+                * pitchAmount
+                * static_cast<float>(sampleRate * 0.004);
+
+            const float baseDelay =
+                static_cast<float>(sampleRate * 0.006);
+
+            const float delaySamples = juce::jlimit(
+                2.0f,
+                static_cast<float>(delayCapacity - 2),
+                baseDelay + lfo * delayModulation);
+
+            float readPosition =
+                static_cast<float>(delayWritePosition) - delaySamples;
+
+            while (readPosition < 0.0f)
+                readPosition += static_cast<float>(delayCapacity);
+
+            while (readPosition >= delayCapacity)
+                readPosition -= static_cast<float>(delayCapacity);
+
+            const int indexA = static_cast<int>(readPosition);
+            const int indexB = (indexA + 1) % delayCapacity;
+            const float fraction =
+                readPosition - static_cast<float>(indexA);
+
+            const float sampleA = delayBuffer.getSample(channel, indexA);
+            const float sampleB = delayBuffer.getSample(channel, indexB);
+
+            const float delayed =
+                sampleA + (sampleB - sampleA) * fraction;
+
+            const float tremoloDepth = normDepth * 0.5f;
+
+            const float tremoloGain =
+                1.0f - tremoloDepth * (0.5f + 0.5f * lfo);
+
+            output = applyCharacter(
+                delayed * tremoloGain,
+                character);
+
+            break;
+        }
+
+        case 2: // Tonal Wavefold
+        {
+            output = applyWavefold(output, normDrive);
+            output = applyCharacter(output, character);
+            break;
+        }
+
+        case 3: // Tonal Fuzz
+        default:
+        {
+            output = applyFuzz(output, normDrive);
+            output = applyCharacter(output, character);
+            break;
+        }
+    }
+
+    return onePoleLowPass(
+        output,
+        toneState,
+        toneCoefficient);
+}
+
+// ============================================================
+// CLASSIC DIST DSP
+// ============================================================
+
+static float processClassicDistSample(
+    float input,
+    int mode,
+    int character,
+    float drive,
+    float bias,
+    float body,
+    float toneCoefficient,
+    float& toneState) noexcept
+{
+    float output = input;
+
+    const float normDrive = clamp01(drive / 10.0f);
+    const float normBias = clamp01(bias / 10.0f);
+    const float normBody = clamp01(body / 10.0f);
+
+    const float biasAmount = (normBias - 0.5f) * 0.6f;
+    const float bodyGain = 0.75f + normBody * 0.75f;
+
+    output = (output + biasAmount) * bodyGain;
+    output *= 1.0f + normDrive * 14.0f;
+
+    switch (mode)
+    {
+        case 0: // Drive
+            output = std::tanh(output);
+            break;
+
+        case 1: // Overdrive
+            output = applyCharacter(output * 0.8f, character);
+            break;
+
+        case 2: // Distortion
+            output = applyCharacter(output * 1.5f, character);
+            break;
+
+        case 3: // Fuzz
+        default:
+            output = std::tanh(output * 2.5f);
+            output = std::copysign(
+                std::sqrt(std::abs(output)),
+                output);
+            break;
+    }
+
+    return onePoleLowPass(
+        output,
+        toneState,
+        toneCoefficient);
 }
 
 // ============================================================
@@ -464,20 +669,46 @@ void MODTIONAudioProcessor::processBlock(
             buffer.getNumChannels(),
             juce::jmin(
                 dryBuffer.getNumChannels(),
-                modDelayBuffer.getNumChannels()
-            )
-        )
-    );
+                modDelayBuffer.getNumChannels())));
 
     if (numChannels <= 0)
         return;
 
-    const double sampleRate = juce::jmax(
-        1.0,
-        getSampleRate()
-    );
+    const double sampleRate = juce::jmax(1.0, getSampleRate());
+    const float safeRate = static_cast<float>(sampleRate);
 
+    // --------------------------------------------------------
+    // Read chain snapshot.
+    // --------------------------------------------------------
+
+    const int chainCount = juce::jlimit(
+        0,
+        maxAudioChainEffects,
+        audioChainCount.load(std::memory_order_acquire));
+
+    std::array<int, maxAudioChainEffects> chainTypes {};
+    std::array<bool, maxAudioChainEffects> chainEnabled {};
+    std::array<float, maxAudioChainEffects> chainMixTargets {};
+
+    for (int i = 0; i < chainCount; ++i)
+    {
+        const auto index = static_cast<std::size_t>(i);
+
+        chainTypes[index] = audioChainTypes[index].load(
+            std::memory_order_relaxed);
+
+        chainEnabled[index] = audioChainEnabled[index].load(
+            std::memory_order_relaxed);
+
+        chainMixTargets[index] = clamp01(
+            audioChainMix[index].load(
+                std::memory_order_relaxed));
+    }
+
+    // --------------------------------------------------------
     // Global controls.
+    // --------------------------------------------------------
+
     const float driveTarget =
         driveParam != nullptr ? driveParam->load() : 0.0f;
 
@@ -491,18 +722,20 @@ void MODTIONAudioProcessor::processBlock(
         outputSmoother.setTargetValue(outputTarget);
 
     const bool bypassTarget =
-        bypassParam != nullptr && bypassParam->load() > 0.5f;
+        readBoolParameter(bypassParam, false);
 
     if (bypassTarget != lastBypassTargetState)
     {
         bypassSmoother.setTargetValue(
-            bypassTarget ? 1.0f : 0.0f
-        );
+            bypassTarget ? 1.0f : 0.0f);
 
         lastBypassTargetState = bypassTarget;
     }
 
-    // Update smoother targets once per block.
+    // --------------------------------------------------------
+    // Update parameter smoother targets.
+    // --------------------------------------------------------
+
     if (modPitchParam)
         modPitchSmoother.setTargetValue(modPitchParam->load());
 
@@ -539,47 +772,55 @@ void MODTIONAudioProcessor::processBlock(
     if (masterOutputParam)
         masterOutputSmoother.setTargetValue(masterOutputParam->load());
 
-    // MOD DIST flags and selectors.
-    const bool modEnabled =
-        readBoolParameter(modOnParam, true);
+    // --------------------------------------------------------
+    // Effect switches and selectors.
+    // --------------------------------------------------------
 
-    const bool modBypassed =
-        readBoolParameter(modBypassParam, false);
+    const bool modEnabled =
+        readBoolParameter(modOnParam, true)
+        && !readBoolParameter(modBypassParam, false);
 
     const int modMode = readChoiceParameter(
-        modModeParam,
-        0,
-        0,
-        3
-    );
+        modModeParam, 0, 0, 3);
 
     const int modCharacter = readChoiceParameter(
-        modCharacterParam,
-        0,
-        0,
-        2
-    );
+        modCharacterParam, 0, 0, 2);
 
-    // CLASSIC DIST flags and selectors.
     const bool classicEnabled =
-        readBoolParameter(clsOnParam, true);
-
-    const bool classicBypassed =
-        readBoolParameter(clsBypassParam, false);
+        readBoolParameter(clsOnParam, true)
+        && !readBoolParameter(clsBypassParam, false);
 
     const int classicMode = readChoiceParameter(
-        clsModeParam,
-        0,
-        0,
-        3
-    );
+        clsModeParam, 0, 0, 3);
 
     const int classicCharacter = readChoiceParameter(
-        clsCharacterParam,
-        0,
-        0,
-        2
-    );
+        clsCharacterParam, 0, 0, 2);
+
+    // --------------------------------------------------------
+    // Precalculate filter coefficients once per block.
+    // --------------------------------------------------------
+
+    const float modToneValue = modToneParam != nullptr
+        ? clamp01(modToneParam->load() / 10.0f)
+        : 0.0f;
+
+    const float clsToneValue = clsToneParam != nullptr
+        ? clamp01(clsToneParam->load() / 10.0f)
+        : 0.0f;
+
+    const float modCutoff =
+        juce::jlimit(20.0f, safeRate * 0.45f,
+                     500.0f + modToneValue * 17500.0f);
+
+    const float clsCutoff =
+        juce::jlimit(20.0f, safeRate * 0.45f,
+                     500.0f + clsToneValue * 17500.0f);
+
+    const float modToneCoefficient =
+        1.0f - std::exp(-2.0f * pi * modCutoff / safeRate);
+
+    const float clsToneCoefficient =
+        1.0f - std::exp(-2.0f * pi * clsCutoff / safeRate);
 
     const int delayCapacity = modDelayBuffer.getNumSamples();
 
@@ -589,8 +830,7 @@ void MODTIONAudioProcessor::processBlock(
     {
         const int chunkSize = juce::jmin(
             numSamples - samplesProcessed,
-            dryBuffer.getNumSamples()
-        );
+            dryBuffer.getNumSamples());
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
@@ -600,8 +840,7 @@ void MODTIONAudioProcessor::processBlock(
                 buffer,
                 ch,
                 samplesProcessed,
-                chunkSize
-            );
+                chunkSize);
         }
 
         for (int i = 0; i < chunkSize; ++i)
@@ -628,254 +867,130 @@ void MODTIONAudioProcessor::processBlock(
             const float rawMasterOut = masterOutputSmoother.getNextValue();
             const float sMasterOutput = clamp01(rawMasterOut / 10.0f);
 
+            // Update per-slot Mix smoothers.
+            for (int slot = 0; slot < chainCount; ++slot)
+            {
+                const auto index = static_cast<std::size_t>(slot);
+
+                chainMixSmoothers[index].setTargetValue(
+                    chainMixTargets[index]);
+            }
+
             const float lfoRate =
-                0.1f * std::pow(120.0f, sModRate / 10.0f);
+                0.1f * std::pow(120.0f, clamp01(sModRate / 10.0f));
 
             const double phaseIncrement =
-                static_cast<double>(lfoRate / sampleRate);
-
-            const float globalDryGain = bypassMix;
-            const float globalWetGain = 1.0f - bypassMix;
+                static_cast<double>(lfoRate / safeRate);
 
             const float lfo = std::sin(
                 static_cast<float>(
                     modLfoPhase
                     * 2.0
-                    * juce::MathConstants<double>::pi
-                )
-            );
+                    * juce::MathConstants<double>::pi));
 
             // Write all channels before reading the delay line.
             for (int ch = 0; ch < numChannels; ++ch)
             {
-                const float input = dryBuffer.getSample(ch, i);
-
                 modDelayBuffer.setSample(
                     ch,
                     modDelayWritePosition,
-                    input
-                );
+                    dryBuffer.getSample(ch, i));
             }
 
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 const float dry = dryBuffer.getSample(ch, i);
 
-                float signal = dry * (1.0f + globalDrive * 2.0f);
+                float signal =
+                    dry * (1.0f + globalDrive * 2.0f);
 
                 // ------------------------------------------------
-                // MOD DIST
+                // Process effects in the actual chain order.
                 // ------------------------------------------------
 
-                if (modEnabled && !modBypassed)
+                for (int slot = 0; slot < chainCount; ++slot)
                 {
-                    float modSignal = signal;
+                    const auto index = static_cast<std::size_t>(slot);
 
-                    const float normModDepth = sModDepth / 10.0f;
-                    const float normModDrive = sModDrive / 10.0f;
-                    const float normModTone = sModTone / 10.0f;
-                    const float normModMix = sModMix / 10.0f;
+                    if (!chainEnabled[index])
+                        continue;
 
-                    switch (modMode)
+                    const float slotMix =
+                        chainMixSmoothers[index].getNextValue();
+
+                    if (slotMix <= 0.00001f)
+                        continue;
+
+                    const int effectType = chainTypes[index];
+
+                    // --------------------------------------------
+                    // MOD DIST
+                    // --------------------------------------------
+
+                    if (effectType
+                        == static_cast<int>(
+                            modtion::EffectType::ModDist))
                     {
-                        case 0: // Tonal Drive
-                        {
-                            const float driven =
-                                modSignal * (1.0f + normModDrive * 9.0f);
+                        if (!modEnabled)
+                            continue;
 
-                            modSignal = applyCharacter(
-                                driven,
-                                modCharacter
-                            );
+                        const float effectMix =
+                            clamp01(sModMix / 10.0f) * slotMix;
 
-                            break;
-                        }
+                        if (effectMix <= 0.00001f)
+                            continue;
 
-                        case 1: // Pitch Pulse: pitch + tremolo
-                        {
-                            const float pitchAmount =
-                                std::abs(sModPitch - 5.0f) / 5.0f;
+                        const float processed = processModDistSample(
+                            signal,
+                            ch,
+                            modMode,
+                            modCharacter,
+                            sModPitch,
+                            sModDepth,
+                            sModDrive,
+                            modToneCoefficient,
+                            lfo,
+                            sampleRate,
+                            modDelayBuffer,
+                            modDelayWritePosition,
+                            modToneState[juce::jmin(ch, 1)]);
 
-                            const float delayModulation =
-                                normModDepth
-                                * pitchAmount
-                                * static_cast<float>(sampleRate * 0.004);
-
-                            const float baseDelay =
-                                static_cast<float>(sampleRate * 0.006);
-
-                            const float delaySamples = juce::jlimit(
-                                2.0f,
-                                static_cast<float>(delayCapacity - 2),
-                                baseDelay + lfo * delayModulation
-                            );
-
-                            float readPosition =
-                                static_cast<float>(modDelayWritePosition)
-                                - delaySamples;
-
-                            while (readPosition < 0.0f)
-                                readPosition += static_cast<float>(delayCapacity);
-
-                            while (readPosition >= delayCapacity)
-                                readPosition -= static_cast<float>(delayCapacity);
-
-                            const int indexA =
-                                static_cast<int>(readPosition);
-
-                            const int indexB =
-                                (indexA + 1) % delayCapacity;
-
-                            const float fraction =
-                                readPosition - static_cast<float>(indexA);
-
-                            const float sampleA =
-                                modDelayBuffer.getSample(ch, indexA);
-
-                            const float sampleB =
-                                modDelayBuffer.getSample(ch, indexB);
-
-                            const float pitchSignal =
-                                sampleA + (sampleB - sampleA) * fraction;
-
-                            const float tremoloDepth = normModDepth * 0.5f;
-
-                            const float tremoloGain =
-                                1.0f - tremoloDepth * (0.5f + 0.5f * lfo);
-
-                            modSignal = pitchSignal * tremoloGain;
-
-                            modSignal = applyCharacter(
-                                modSignal,
-                                modCharacter
-                            );
-
-                            break;
-                        }
-
-                        case 2: // Tonal Wavefold
-                        {
-                            modSignal = applyWavefold(
-                                modSignal,
-                                normModDrive
-                            );
-
-                            modSignal = applyCharacter(
-                                modSignal,
-                                modCharacter
-                            );
-
-                            break;
-                        }
-
-                        case 3: // Tonal Fuzz
-                        default:
-                        {
-                            modSignal = applyFuzz(
-                                modSignal,
-                                normModDrive
-                            );
-
-                            modSignal = applyCharacter(
-                                modSignal,
-                                modCharacter
-                            );
-
-                            break;
-                        }
+                        signal =
+                            signal * (1.0f - effectMix)
+                            + processed * effectMix;
                     }
 
-                    const float modCutoff =
-                        500.0f + normModTone * 17500.0f;
+                    // --------------------------------------------
+                    // CLASSIC DIST
+                    // --------------------------------------------
 
-                    modSignal = onePoleLowPass(
-                        modSignal,
-                        modToneState[juce::jmin(ch, 1)],
-                        modCutoff,
-                        static_cast<float>(sampleRate)
-                    );
-
-                    signal =
-                        signal * (1.0f - normModMix)
-                        + modSignal * normModMix;
-                }
-
-                // ------------------------------------------------
-                // CLASSIC DIST
-                // ------------------------------------------------
-
-                if (classicEnabled && !classicBypassed)
-                {
-                    float classicSignal = signal;
-
-                    const float normClsDrive = sClsDrive / 10.0f;
-                    const float normClsTone = sClsTone / 10.0f;
-                    const float normClsBias = sClsBias / 10.0f;
-                    const float normClsBody = sClsBody / 10.0f;
-                    const float normClsMix = sClsMix / 10.0f;
-
-                    const float biasAmount =
-                        (normClsBias - 0.5f) * 0.6f;
-
-                    const float bodyGain =
-                        0.75f + normClsBody * 0.75f;
-
-                    classicSignal =
-                        (classicSignal + biasAmount) * bodyGain;
-
-                    const float classicDriveAmount =
-                        1.0f + normClsDrive * 14.0f;
-
-                    classicSignal *= classicDriveAmount;
-
-                    switch (classicMode)
+                    else if (effectType
+                        == static_cast<int>(
+                            modtion::EffectType::ClassicDist))
                     {
-                        case 0: // Drive
-                            classicSignal = std::tanh(classicSignal);
-                            break;
+                        if (!classicEnabled)
+                            continue;
 
-                        case 1: // Overdrive
-                            classicSignal = applyCharacter(
-                                classicSignal * 0.8f,
-                                classicCharacter
-                            );
-                            break;
+                        const float effectMix =
+                            clamp01(sClsMix / 10.0f) * slotMix;
 
-                        case 2: // Distortion
-                            classicSignal = applyCharacter(
-                                classicSignal * 1.5f,
-                                classicCharacter
-                            );
-                            break;
+                        if (effectMix <= 0.00001f)
+                            continue;
 
-                        case 3: // Fuzz
-                        default:
-                            classicSignal = std::tanh(
-                                classicSignal * 2.5f
-                            );
+                        const float processed = processClassicDistSample(
+                            signal,
+                            classicMode,
+                            classicCharacter,
+                            sClsDrive,
+                            sClsBias,
+                            sClsBody,
+                            clsToneCoefficient,
+                            classicToneState[juce::jmin(ch, 1)]);
 
-                            classicSignal =
-                                std::copysign(
-                                    std::sqrt(std::abs(classicSignal)),
-                                    classicSignal
-                                );
-
-                            break;
+                        signal =
+                            signal * (1.0f - effectMix)
+                            + processed * effectMix;
                     }
-
-                    const float classicCutoff =
-                        500.0f + normClsTone * 17500.0f;
-
-                    classicSignal = onePoleLowPass(
-                        classicSignal,
-                        classicToneState[juce::jmin(ch, 1)],
-                        classicCutoff,
-                        static_cast<float>(sampleRate)
-                    );
-
-                    signal =
-                        signal * (1.0f - normClsMix)
-                        + classicSignal * normClsMix;
                 }
 
                 // ------------------------------------------------
@@ -884,6 +999,9 @@ void MODTIONAudioProcessor::processBlock(
 
                 const float wet =
                     signal * outputGain * sMasterOutput;
+
+                const float globalDryGain = bypassMix;
+                const float globalWetGain = 1.0f - bypassMix;
 
                 const float finalSample =
                     dry * globalDryGain
@@ -894,8 +1012,7 @@ void MODTIONAudioProcessor::processBlock(
                     sampleIndex,
                     std::isfinite(finalSample)
                         ? finalSample
-                        : 0.0f
-                );
+                        : 0.0f);
             }
 
             modDelayWritePosition =
@@ -910,7 +1027,10 @@ void MODTIONAudioProcessor::processBlock(
         samplesProcessed += chunkSize;
     }
 
+    // --------------------------------------------------------
     // Output peak metering.
+    // --------------------------------------------------------
+
     float leftPeak = 0.0f;
     float rightPeak = 0.0f;
 
@@ -922,8 +1042,8 @@ void MODTIONAudioProcessor::processBlock(
     else
         rightPeak = leftPeak;
 
-    outputPeakLeft.store(leftPeak);
-    outputPeakRight.store(rightPeak);
+    outputPeakLeft.store(leftPeak, std::memory_order_relaxed);
+    outputPeakRight.store(rightPeak, std::memory_order_relaxed);
 }
 
 // ============================================================
@@ -1015,7 +1135,6 @@ void MODTIONAudioProcessor::changeProgramName(
 
 // ============================================================
 // STATE
-// Existing APVTS state format is intentionally unchanged.
 // ============================================================
 
 void MODTIONAudioProcessor::getStateInformation(
@@ -1035,8 +1154,7 @@ void MODTIONAudioProcessor::setStateInformation(
     juce::MemoryInputStream stream(
         data,
         static_cast<size_t>(sizeInBytes),
-        false
-    );
+        false);
 
     auto restoredState =
         juce::ValueTree::readFromStream(stream);
@@ -1054,12 +1172,12 @@ void MODTIONAudioProcessor::setStateInformation(
 
 float MODTIONAudioProcessor::getOutputPeakLeft() const noexcept
 {
-    return outputPeakLeft.load();
+    return outputPeakLeft.load(std::memory_order_relaxed);
 }
 
 float MODTIONAudioProcessor::getOutputPeakRight() const noexcept
 {
-    return outputPeakRight.load();
+    return outputPeakRight.load(std::memory_order_relaxed);
 }
 
 // ============================================================
@@ -1068,27 +1186,32 @@ float MODTIONAudioProcessor::getOutputPeakRight() const noexcept
 
 void MODTIONAudioProcessor::setUiScale(float newScale) noexcept
 {
-    savedUiScale.store(newScale);
+    if (std::isfinite(newScale))
+        savedUiScale.store(
+            juce::jlimit(0.5f, 2.0f, newScale),
+            std::memory_order_relaxed);
 }
 
 float MODTIONAudioProcessor::getUiScale() const noexcept
 {
-    return savedUiScale.load();
+    return savedUiScale.load(std::memory_order_relaxed);
 }
 
 void MODTIONAudioProcessor::setDisplayPage(int page) noexcept
 {
-    savedDisplayPage.store(page);
+    savedDisplayPage.store(
+        juce::jmax(0, page),
+        std::memory_order_relaxed);
 }
 
 int MODTIONAudioProcessor::getDisplayPage() const noexcept
 {
-    return savedDisplayPage.load();
+    return savedDisplayPage.load(std::memory_order_relaxed);
 }
 
 // ============================================================
 // CHAIN MODEL API
-// Message Thread only. No audio-thread access.
+// Message-thread access.
 // ============================================================
 
 int MODTIONAudioProcessor::getChainSize() const noexcept
@@ -1105,21 +1228,33 @@ bool MODTIONAudioProcessor::getChainEntry(
 
     return chainModel.getAt(
         static_cast<std::size_t>(index),
-        destination
-    );
+        destination);
 }
 
 bool MODTIONAudioProcessor::addEffectToChain(
     modtion::EffectType type,
     std::uint32_t* newId) noexcept
 {
-    return chainModel.add(type, newId);
+    const bool added = chainModel.add(
+        type,
+        newId,
+        10.0f);
+
+    if (added)
+        publishChainSnapshot();
+
+    return added;
 }
 
 bool MODTIONAudioProcessor::removeEffectFromChain(
     std::uint32_t instanceId) noexcept
 {
-    return chainModel.remove(instanceId);
+    const bool removed = chainModel.remove(instanceId);
+
+    if (removed)
+        publishChainSnapshot();
+
+    return removed;
 }
 
 bool MODTIONAudioProcessor::moveEffectInChain(
@@ -1129,24 +1264,40 @@ bool MODTIONAudioProcessor::moveEffectInChain(
     if (newIndex < 0)
         return false;
 
-    return chainModel.move(
+    const bool moved = chainModel.move(
         instanceId,
-        static_cast<std::size_t>(newIndex)
-    );
+        static_cast<std::size_t>(newIndex));
+
+    if (moved)
+        publishChainSnapshot();
+
+    return moved;
 }
 
 bool MODTIONAudioProcessor::setChainEffectEnabled(
     std::uint32_t instanceId,
     bool enabled) noexcept
 {
-    return chainModel.setEnabled(instanceId, enabled);
+    const bool changed =
+        chainModel.setEnabled(instanceId, enabled);
+
+    if (changed)
+        publishChainSnapshot();
+
+    return changed;
 }
 
 bool MODTIONAudioProcessor::setChainEffectMix(
     std::uint32_t instanceId,
     float mix) noexcept
 {
-    return chainModel.setMix(instanceId, mix);
+    const bool changed =
+        chainModel.setMix(instanceId, mix);
+
+    if (changed)
+        publishChainSnapshot();
+
+    return changed;
 }
 
 // ============================================================
