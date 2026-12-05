@@ -11,112 +11,60 @@ namespace
 
     float readRawParameter(
         juce::AudioProcessorValueTreeState& state,
-        const juce::String& parameterID,
+        const juce::String& id,
         float fallback)
     {
-        auto* parameter = state.getRawParameterValue(parameterID);
-
-        return parameter != nullptr
-            ? parameter->load()
-            : fallback;
+        auto* p = state.getRawParameterValue(id);
+        return p != nullptr ? p->load() : fallback;
     }
 
     void drawSpeaker(
         juce::Graphics& g,
-        float centreX,
-        float centreY,
+        float cx,
+        float cy,
         float diameter)
     {
-        const float radius = diameter * 0.5f;
+        const float r = diameter * 0.5f;
 
         g.setColour(juce::Colour(0xff050203));
-        g.fillEllipse(
-            centreX - radius,
-            centreY - radius,
-            diameter,
-            diameter
-        );
+        g.fillEllipse(cx - r, cy - r, diameter, diameter);
 
         juce::ColourGradient bezel(
-            juce::Colour(0xffdedede),
-            centreX - radius,
-            centreY - radius,
-            juce::Colour(0xff444444),
-            centreX + radius,
-            centreY + radius,
-            false
-        );
+            juce::Colour(0xffdedede), cx - r, cy - r,
+            juce::Colour(0xff444444), cx + r, cy + r, false);
 
         g.setGradientFill(bezel);
         g.fillEllipse(
-            centreX - radius * 0.92f,
-            centreY - radius * 0.92f,
-            radius * 1.84f,
-            radius * 1.84f
-        );
+            cx - r * 0.92f, cy - r * 0.92f,
+            r * 1.84f, r * 1.84f);
 
-        const float coneRadius = radius * 0.75f;
+        const float cr = r * 0.75f;
 
         juce::ColourGradient cone(
-            juce::Colour(0xff303030),
-            centreX - coneRadius,
-            centreY - coneRadius,
-            juce::Colour(0xff050505),
-            centreX + coneRadius,
-            centreY + coneRadius,
-            false
-        );
+            juce::Colour(0xff303030), cx - cr, cy - cr,
+            juce::Colour(0xff050505), cx + cr, cy + cr, false);
 
         g.setGradientFill(cone);
-        g.fillEllipse(
-            centreX - coneRadius,
-            centreY - coneRadius,
-            coneRadius * 2.0f,
-            coneRadius * 2.0f
-        );
+        g.fillEllipse(cx - cr, cy - cr, cr * 2.0f, cr * 2.0f);
 
         g.setColour(juce::Colour(0xff777777).withAlpha(0.35f));
 
         for (int i = 1; i <= 3; ++i)
         {
-            const float r = coneRadius * (0.25f + 0.18f * i);
-
+            const float ring = cr * (0.25f + 0.18f * i);
             g.drawEllipse(
-                centreX - r,
-                centreY - r,
-                r * 2.0f,
-                r * 2.0f,
-                0.7f
-            );
+                cx - ring, cy - ring,
+                ring * 2.0f, ring * 2.0f, 0.7f);
         }
 
-        const float capRadius = coneRadius * 0.32f;
+        const float cap = cr * 0.32f;
 
-        juce::ColourGradient cap(
-            juce::Colour(0xff555555),
-            centreX - capRadius,
-            centreY - capRadius,
-            juce::Colour(0xff080808),
-            centreX + capRadius,
-            centreY + capRadius,
-            false
-        );
+        juce::ColourGradient capGradient(
+            juce::Colour(0xff555555), cx - cap, cy - cap,
+            juce::Colour(0xff080808), cx + cap, cy + cap, false);
 
-        g.setGradientFill(cap);
-        g.fillEllipse(
-            centreX - capRadius,
-            centreY - capRadius,
-            capRadius * 2.0f,
-            capRadius * 2.0f
-        );
-
-        g.setColour(juce::Colour(0xff4bc9bd).withAlpha(0.16f));
-        g.fillEllipse(
-            centreX - coneRadius * 0.8f,
-            centreY - coneRadius * 0.8f,
-            coneRadius * 1.6f,
-            coneRadius * 1.6f
-        );
+        g.setGradientFill(capGradient);
+        g.fillEllipse(cx - cap, cy - cap, cap * 2.0f, cap * 2.0f);
     }
 
     void drawGrid(
@@ -131,10 +79,7 @@ namespace
                 + area.getWidth() * static_cast<float>(i) / 8.0f;
 
             g.drawVerticalLine(
-                juce::roundToInt(x),
-                area.getY(),
-                area.getBottom()
-            );
+                juce::roundToInt(x), area.getY(), area.getBottom());
         }
 
         for (int i = 0; i <= 4; ++i)
@@ -143,10 +88,7 @@ namespace
                 + area.getHeight() * static_cast<float>(i) / 4.0f;
 
             g.drawHorizontalLine(
-                juce::roundToInt(y),
-                area.getX(),
-                area.getRight()
-            );
+                juce::roundToInt(y), area.getX(), area.getRight());
         }
     }
 
@@ -168,13 +110,9 @@ namespace
     {
         juce::ColourGradient housing(
             juce::Colour(0xffd5c9a8),
-            bounds.getX(),
-            bounds.getY(),
+            bounds.getX(), bounds.getY(),
             juce::Colour(0xff51432c),
-            bounds.getRight(),
-            bounds.getBottom(),
-            false
-        );
+            bounds.getRight(), bounds.getBottom(), false);
 
         g.setGradientFill(housing);
         g.fillRoundedRectangle(bounds, 7.0f);
@@ -184,31 +122,22 @@ namespace
         g.setColour(juce::Colour(0xff21190e));
         g.fillRoundedRectangle(face, 4.0f);
 
-        const float centreX = face.getCentreX();
-        const float centreY = face.getY() + face.getHeight() * 0.75f;
+        const float cx = face.getCentreX();
+        const float cy = face.getY() + face.getHeight() * 0.75f;
 
         const float radius = juce::jmax(
             5.0f,
-            juce::jmin(face.getWidth() * 0.42f, face.getHeight() * 0.65f)
-        );
+            juce::jmin(face.getWidth() * 0.42f,
+                       face.getHeight() * 0.65f));
 
-        const float startAngle =
+        const float start =
             juce::MathConstants<float>::pi * 1.12f;
-
-        const float endAngle =
+        const float end =
             juce::MathConstants<float>::pi * 1.88f;
 
         juce::Path arc;
         arc.addCentredArc(
-            centreX,
-            centreY,
-            radius,
-            radius,
-            0.0f,
-            startAngle,
-            endAngle,
-            true
-        );
+            cx, cy, radius, radius, 0.0f, start, end, true);
 
         g.setColour(juce::Colour(0xffd6b36d));
         g.strokePath(arc, juce::PathStrokeType(2.0f));
@@ -216,41 +145,29 @@ namespace
         for (int i = 0; i <= 20; ++i)
         {
             const float p = static_cast<float>(i) / 20.0f;
-            const float angle = startAngle + p * (endAngle - startAngle);
-
+            const float angle = start + p * (end - start);
             const float inner = radius - ((i % 5 == 0) ? 10.0f : 5.0f);
 
             g.drawLine(
-                centreX + std::cos(angle) * inner,
-                centreY + std::sin(angle) * inner,
-                centreX + std::cos(angle) * radius,
-                centreY + std::sin(angle) * radius,
-                (i % 5 == 0) ? 1.8f : 0.8f
-            );
+                cx + std::cos(angle) * inner,
+                cy + std::sin(angle) * inner,
+                cx + std::cos(angle) * radius,
+                cy + std::sin(angle) * radius,
+                (i % 5 == 0) ? 1.8f : 0.8f);
         }
 
-        const float safeLevel = juce::jlimit(0.0f, 1.0f, level);
-        const float needleAngle =
-            startAngle + safeLevel * (endAngle - startAngle);
-
-        const float needleLength = radius - 7.0f;
+        const float safe = juce::jlimit(0.0f, 1.0f, level);
+        const float needle = start + safe * (end - start);
+        const float length = radius - 7.0f;
 
         g.setColour(juce::Colour(0xffe7c56e));
-
         g.drawLine(
-            centreX,
-            centreY,
-            centreX + std::cos(needleAngle) * needleLength,
-            centreY + std::sin(needleAngle) * needleLength,
-            2.0f
-        );
+            cx, cy,
+            cx + std::cos(needle) * length,
+            cy + std::sin(needle) * length,
+            2.0f);
 
-        g.fillEllipse(
-            centreX - 4.0f,
-            centreY - 4.0f,
-            8.0f,
-            8.0f
-        );
+        g.fillEllipse(cx - 4.0f, cy - 4.0f, 8.0f, 8.0f);
     }
 }
 
@@ -260,130 +177,75 @@ namespace
 
 void MODTIONRotaryLookAndFeel::drawRotarySlider(
     juce::Graphics& g,
-    int x,
-    int y,
-    int width,
-    int height,
-    float sliderPosProportional,
-    float rotaryStartAngle,
-    float rotaryEndAngle,
+    int x, int y, int width, int height,
+    float position,
+    float startAngle,
+    float endAngle,
     juce::Slider& slider)
 {
     juce::ignoreUnused(slider);
 
-    const float size = static_cast<float>(
-        juce::jmin(width, height)
-    );
-
-    const float centreX = static_cast<float>(x) + width * 0.5f;
-    const float centreY = static_cast<float>(y) + height * 0.5f;
-
+    const float size = static_cast<float>(juce::jmin(width, height));
+    const float cx = static_cast<float>(x) + width * 0.5f;
+    const float cy = static_cast<float>(y) + height * 0.5f;
     const float radius = size * 0.38f;
-    const float rimRadius = size * 0.46f;
+    const float rim = size * 0.46f;
 
     const float safePosition = juce::jlimit(
-        0.0f,
-        1.0f,
-        std::isfinite(sliderPosProportional)
-            ? sliderPosProportional
-            : 0.0f
-    );
+        0.0f, 1.0f,
+        std::isfinite(position) ? position : 0.0f);
 
-    const float angle = rotaryStartAngle
-        + safePosition * (rotaryEndAngle - rotaryStartAngle);
+    const float angle =
+        startAngle + safePosition * (endAngle - startAngle);
 
     g.setColour(juce::Colours::black.withAlpha(0.55f));
     g.fillEllipse(
-        centreX - radius + 3.0f,
-        centreY - radius + 5.0f,
-        radius * 2.0f,
-        radius * 2.0f
-    );
+        cx - radius + 3.0f, cy - radius + 5.0f,
+        radius * 2.0f, radius * 2.0f);
 
-    juce::ColourGradient rim(
-        juce::Colour(0xffdddddd),
-        centreX - rimRadius,
-        centreY - rimRadius,
-        juce::Colour(0xff454545),
-        centreX + rimRadius,
-        centreY + rimRadius,
-        false
-    );
+    juce::ColourGradient rimGradient(
+        juce::Colour(0xffdddddd), cx - rim, cy - rim,
+        juce::Colour(0xff454545), cx + rim, cy + rim, false);
 
-    rim.addColour(0.5, juce::Colour(0xff999999));
+    rimGradient.addColour(0.5, juce::Colour(0xff999999));
+    g.setGradientFill(rimGradient);
+    g.fillEllipse(cx - rim, cy - rim, rim * 2.0f, rim * 2.0f);
 
-    g.setGradientFill(rim);
+    juce::ColourGradient knobGradient(
+        juce::Colour(0xff454545), cx - radius, cy - radius,
+        juce::Colour(0xff090909), cx + radius, cy + radius, false);
+
+    g.setGradientFill(knobGradient);
     g.fillEllipse(
-        centreX - rimRadius,
-        centreY - rimRadius,
-        rimRadius * 2.0f,
-        rimRadius * 2.0f
-    );
-
-    juce::ColourGradient knob(
-        juce::Colour(0xff454545),
-        centreX - radius,
-        centreY - radius,
-        juce::Colour(0xff090909),
-        centreX + radius,
-        centreY + radius,
-        false
-    );
-
-    g.setGradientFill(knob);
-    g.fillEllipse(
-        centreX - radius,
-        centreY - radius,
-        radius * 2.0f,
-        radius * 2.0f
-    );
+        cx - radius, cy - radius,
+        radius * 2.0f, radius * 2.0f);
 
     for (int i = 0; i < 40; ++i)
     {
-        const float a =
-            juce::MathConstants<float>::twoPi
+        const float a = juce::MathConstants<float>::twoPi
             * static_cast<float>(i) / 40.0f;
 
         g.setColour(juce::Colour(0xff777777).withAlpha(0.55f));
-
         g.drawLine(
-            centreX + std::cos(a) * radius * 0.86f,
-            centreY + std::sin(a) * radius * 0.86f,
-            centreX + std::cos(a) * radius * 0.98f,
-            centreY + std::sin(a) * radius * 0.98f,
-            1.4f
-        );
+            cx + std::cos(a) * radius * 0.86f,
+            cy + std::sin(a) * radius * 0.86f,
+            cx + std::cos(a) * radius * 0.98f,
+            cy + std::sin(a) * radius * 0.98f,
+            1.4f);
     }
 
     juce::Graphics::ScopedSaveState state(g);
-
-    g.addTransform(
-        juce::AffineTransform::rotation(
-            angle,
-            centreX,
-            centreY
-        )
-    );
+    g.addTransform(juce::AffineTransform::rotation(angle, cx, cy));
 
     juce::ColourGradient indicator(
-        juce::Colour(0xffffffff),
-        centreX - 2.0f,
-        centreY - radius,
-        juce::Colour(0xff888888),
-        centreX + 2.0f,
-        centreY - radius * 0.45f,
-        false
-    );
+        juce::Colour(0xffffffff), cx - 2.0f, cy - radius,
+        juce::Colour(0xff888888), cx + 2.0f, cy - radius * 0.45f,
+        false);
 
     g.setGradientFill(indicator);
-
     g.fillRoundedRectangle(
-        centreX - 2.5f,
-        centreY - radius + 5.0f,
-        5.0f,
-        radius * 0.48f,
-        2.0f
-    );
+        cx - 2.5f, cy - radius + 5.0f,
+        5.0f, radius * 0.48f, 2.0f);
 }
 
 // ============================================================
@@ -393,150 +255,107 @@ void MODTIONRotaryLookAndFeel::drawRotarySlider(
 void MODTIONFootswitchLookAndFeel::drawButtonBackground(
     juce::Graphics& g,
     juce::Button& button,
-    const juce::Colour& backgroundColour,
-    bool shouldDrawButtonAsHighlighted,
-    bool shouldDrawButtonAsDown)
+    const juce::Colour& background,
+    bool highlighted,
+    bool down)
 {
-    juce::ignoreUnused(backgroundColour);
+    juce::ignoreUnused(background);
 
     const auto bounds = button.getLocalBounds().toFloat();
-
     const float diameter = juce::jmax(
-        1.0f,
-        juce::jmin(bounds.getWidth(), bounds.getHeight()) - 12.0f
-    );
+        1.0f, juce::jmin(bounds.getWidth(), bounds.getHeight()) - 12.0f);
 
     const auto circle = juce::Rectangle<float>(
         bounds.getCentreX() - diameter * 0.5f,
         bounds.getCentreY() - diameter * 0.5f,
-        diameter,
-        diameter
-    );
-
-    const bool active = button.getToggleState();
+        diameter, diameter);
 
     g.setColour(juce::Colours::black.withAlpha(0.7f));
     g.fillEllipse(circle.translated(0.0f, 5.0f));
 
     juce::ColourGradient metal(
-        juce::Colour(0xffeeeeee),
-        circle.getX(),
-        circle.getY(),
-        juce::Colour(0xff555052),
-        circle.getRight(),
-        circle.getBottom(),
-        false
-    );
+        juce::Colour(0xffeeeeee), circle.getX(), circle.getY(),
+        juce::Colour(0xff555052), circle.getRight(), circle.getBottom(),
+        false);
 
     g.setGradientFill(metal);
     g.fillEllipse(circle);
 
     const auto inner = circle.reduced(7.0f);
-
     g.setColour(juce::Colour(0xff242124));
     g.fillEllipse(inner);
 
-    const auto surface = inner.reduced(
-        shouldDrawButtonAsDown ? 12.0f : 9.0f
-    );
-
-    juce::ColourGradient surfaceGradient(
-        active
+    juce::ColourGradient surface(
+        button.getToggleState()
             ? juce::Colour(0xffe8e8e8)
             : juce::Colour(0xff999999),
-        surface.getX(),
-        surface.getY(),
-        active
+        inner.getX(), inner.getY(),
+        button.getToggleState()
             ? juce::Colour(0xff777777)
             : juce::Colour(0xff393939),
-        surface.getRight(),
-        surface.getBottom(),
-        false
-    );
+        inner.getRight(), inner.getBottom(), false);
 
-    g.setGradientFill(surfaceGradient);
-    g.fillEllipse(surface);
+    g.setGradientFill(surface);
+    g.fillEllipse(inner.reduced(down ? 12.0f : 9.0f));
 
-    if (shouldDrawButtonAsHighlighted)
+    if (highlighted)
     {
         g.setColour(juce::Colours::white.withAlpha(0.25f));
-        g.drawEllipse(surface.reduced(2.0f), 1.0f);
+        g.drawEllipse(inner.reduced(2.0f), 1.0f);
     }
 }
 
 // ============================================================
-// BYPASS LED LOOK AND FEEL
+// LED BUTTON LOOK AND FEEL
 // ============================================================
 
 void MODTIONLedButtonLookAndFeel::drawButtonBackground(
     juce::Graphics& g,
     juce::Button& button,
-    const juce::Colour& backgroundColour,
-    bool shouldDrawButtonAsHighlighted,
-    bool shouldDrawButtonAsDown)
+    const juce::Colour& background,
+    bool highlighted,
+    bool down)
 {
-    juce::ignoreUnused(
-        backgroundColour,
-        shouldDrawButtonAsHighlighted,
-        shouldDrawButtonAsDown
-    );
+    juce::ignoreUnused(background, highlighted, down);
 
     const auto bounds = button.getLocalBounds().toFloat();
-
     const float diameter = juce::jmax(
-        1.0f,
-        juce::jmin(bounds.getWidth(), bounds.getHeight()) - 12.0f
-    );
+        1.0f, juce::jmin(bounds.getWidth(), bounds.getHeight()) - 12.0f);
 
     const auto circle = juce::Rectangle<float>(
         bounds.getCentreX() - diameter * 0.5f,
         bounds.getCentreY() - diameter * 0.5f,
-        diameter,
-        diameter
-    );
-
-    const bool bypassed = button.getToggleState();
-
-    const juce::Colour ledColour = bypassed
-        ? juce::Colour(0xffdf3548)
-        : juce::Colour(0xff39c77a);
+        diameter, diameter);
 
     g.setColour(juce::Colours::black.withAlpha(0.7f));
     g.fillEllipse(circle.translated(0.0f, 5.0f));
 
     juce::ColourGradient metal(
-        juce::Colour(0xffeeeeee),
-        circle.getX(),
-        circle.getY(),
-        juce::Colour(0xff555052),
-        circle.getRight(),
-        circle.getBottom(),
-        false
-    );
+        juce::Colour(0xffeeeeee), circle.getX(), circle.getY(),
+        juce::Colour(0xff555052), circle.getRight(), circle.getBottom(),
+        false);
 
     g.setGradientFill(metal);
     g.fillEllipse(circle);
 
-    const auto inner = circle.reduced(8.0f);
-
     g.setColour(juce::Colour(0xff181618));
-    g.fillEllipse(inner);
+    g.fillEllipse(circle.reduced(8.0f));
+
+    const auto ledColour = button.getToggleState()
+        ? juce::Colour(0xffdf3548)
+        : juce::Colour(0xff39c77a);
 
     const float ledSize = diameter * 0.28f;
-
     const auto led = juce::Rectangle<float>(
         circle.getCentreX() - ledSize * 0.5f,
         circle.getCentreY() - ledSize * 0.5f,
-        ledSize,
-        ledSize
-    );
+        ledSize, ledSize);
 
     g.setColour(ledColour.withAlpha(0.22f));
     g.fillEllipse(led.expanded(7.0f));
 
     g.setColour(ledColour);
     g.fillEllipse(led);
-
     g.setColour(juce::Colours::white.withAlpha(0.35f));
     g.drawEllipse(led, 1.0f);
 }
@@ -556,84 +375,48 @@ MODTIONAudioProcessorEditor::MODTIONAudioProcessorEditor(
         ? juce::jlimit(0.5f, 1.0f, restoredScale)
         : 1.0f;
 
-    const int restoredPage = audioProcessor.getDisplayPage();
-
     currentPage = static_cast<DisplayPage>(
-        juce::jlimit(0, 5, restoredPage)
-    );
+        juce::jlimit(0, 5, audioProcessor.getDisplayPage()));
 
     setSize(
         juce::roundToInt(designWidth * uiScale),
-        juce::roundToInt(designHeight * uiScale)
-    );
+        juce::roundToInt(designHeight * uiScale));
 
     setOpaque(true);
 
-    // Header
     titleLabel.setText("MODTION", juce::dontSendNotification);
     titleLabel.setJustificationType(juce::Justification::centred);
-    titleLabel.setColour(
-        juce::Label::textColourId,
-        warmWhite
-    );
+    titleLabel.setColour(juce::Label::textColourId, warmWhite);
     titleLabel.setFont(juce::Font(36.0f, juce::Font::bold));
     addAndMakeVisible(titleLabel);
 
     manufacturerLabel.setText(
-        "HUNTERICE RECORDS",
-        juce::dontSendNotification
-    );
-
-    manufacturerLabel.setJustificationType(
-        juce::Justification::centred
-    );
-
+        "HUNTERICE RECORDS", juce::dontSendNotification);
+    manufacturerLabel.setJustificationType(juce::Justification::centred);
     manufacturerLabel.setColour(
-        juce::Label::textColourId,
-        juce::Colour(0xffc2aeb2)
-    );
-
+        juce::Label::textColourId, juce::Colour(0xffc2aeb2));
     manufacturerLabel.setFont(juce::Font(12.0f));
     addAndMakeVisible(manufacturerLabel);
 
-    // Display navigation
     previousPageButton.setButtonText("<");
     nextPageButton.setButtonText(">");
 
-    for (auto* button : {
-        &previousPageButton,
-        &nextPageButton
-    })
+    for (auto* button : { &previousPageButton, &nextPageButton })
     {
         button->setColour(
             juce::TextButton::buttonColourId,
-            juce::Colour(0xff3a2026)
-        );
-
+            juce::Colour(0xff3a2026));
         button->setColour(
             juce::TextButton::buttonOnColourId,
-            juce::Colour(0xff6d2934)
-        );
-
+            juce::Colour(0xff6d2934));
         button->setColour(
-            juce::TextButton::textColourOffId,
-            warmWhite
-        );
-
+            juce::TextButton::textColourOffId, warmWhite);
         addAndMakeVisible(*button);
     }
 
-    previousPageButton.onClick = [this]()
-    {
-        changeDisplayPage(-1);
-    };
+    previousPageButton.onClick = [this] { changeDisplayPage(-1); };
+    nextPageButton.onClick = [this] { changeDisplayPage(1); };
 
-    nextPageButton.onClick = [this]()
-    {
-        changeDisplayPage(1);
-    };
-
-    // UI scale buttons
     scale50Button.setButtonText("50%");
     scale60Button.setButtonText("60%");
     scale70Button.setButtonText("70%");
@@ -642,204 +425,110 @@ MODTIONAudioProcessorEditor::MODTIONAudioProcessorEditor(
     scale100Button.setButtonText("100%");
 
     for (auto* button : {
-        &scale50Button,
-        &scale60Button,
-        &scale70Button,
-        &scale80Button,
-        &scale90Button,
-        &scale100Button
-    })
+        &scale50Button, &scale60Button, &scale70Button,
+        &scale80Button, &scale90Button, &scale100Button })
     {
         button->setColour(
             juce::TextButton::buttonColourId,
-            juce::Colour(0xff28171b)
-        );
-
+            juce::Colour(0xff28171b));
         button->setColour(
             juce::TextButton::buttonOnColourId,
-            juce::Colour(0xff702b36)
-        );
-
+            juce::Colour(0xff702b36));
         button->setColour(
-            juce::TextButton::textColourOffId,
-            warmWhite
-        );
-
+            juce::TextButton::textColourOffId, warmWhite);
         button->setColour(
-            juce::TextButton::textColourOnId,
-            juce::Colours::white
-        );
-
+            juce::TextButton::textColourOnId, juce::Colours::white);
         addAndMakeVisible(*button);
     }
 
-    scale50Button.onClick = [this]() { setUiScale(0.5f); };
-    scale60Button.onClick = [this]() { setUiScale(0.6f); };
-    scale70Button.onClick = [this]() { setUiScale(0.7f); };
-    scale80Button.onClick = [this]() { setUiScale(0.8f); };
-    scale90Button.onClick = [this]() { setUiScale(0.9f); };
-    scale100Button.onClick = [this]() { setUiScale(1.0f); };
+    scale50Button.onClick = [this] { setUiScale(0.5f); };
+    scale60Button.onClick = [this] { setUiScale(0.6f); };
+    scale70Button.onClick = [this] { setUiScale(0.7f); };
+    scale80Button.onClick = [this] { setUiScale(0.8f); };
+    scale90Button.onClick = [this] { setUiScale(0.9f); };
+    scale100Button.onClick = [this] { setUiScale(1.0f); };
 
-    // MOD DIST controls
-    modTitleLabel.setText("MOD DIST", juce::dontSendNotification);
-    modTitleLabel.setJustificationType(juce::Justification::centred);
-    modTitleLabel.setColour(
-        juce::Label::textColourId,
-        juce::Colour(0xffffd7dc)
-    );
-    modTitleLabel.setFont(juce::Font(20.0f, juce::Font::bold));
-    addAndMakeVisible(modTitleLabel);
+    setupUniversalKnobs();
+    setupChainControls();
 
-    setupRotary(
-        modDriveSlider,
-        modDriveLabel,
-        "DRIVE",
-        "mod_drive",
-        modDriveAttachment
-    );
+    selectedEffectTitleLabel.setText(
+        "NO EFFECT SELECTED", juce::dontSendNotification);
+    selectedEffectTitleLabel.setJustificationType(
+        juce::Justification::centred);
+    selectedEffectTitleLabel.setColour(
+        juce::Label::textColourId, warmWhite);
+    selectedEffectTitleLabel.setFont(
+        juce::Font(18.0f, juce::Font::bold));
+    addAndMakeVisible(selectedEffectTitleLabel);
 
-    setupRotary(
-        modMixSlider,
-        modMixLabel,
-        "MIX",
-        "mod_mix",
-        modMixAttachment
-    );
+    selectedEffectCategoryLabel.setJustificationType(
+        juce::Justification::centred);
+    selectedEffectCategoryLabel.setColour(
+        juce::Label::textColourId, juce::Colour(0xffc28b96));
+    addAndMakeVisible(selectedEffectCategoryLabel);
 
-    setupSelector(
-        modModeBox,
-        modModeLabel,
-        "TYPE",
+    selectedEffectDescriptionLabel.setJustificationType(
+        juce::Justification::centred);
+    selectedEffectDescriptionLabel.setColour(
+        juce::Label::textColourId, juce::Colour(0xffd0bec2));
+    addAndMakeVisible(selectedEffectDescriptionLabel);
+
+    masterBypassButton.setButtonText("BYPASS");
+    masterBypassButton.setClickingTogglesState(true);
+    masterBypassButton.setLookAndFeel(&ledButtonLookAndFeel);
+    masterBypassButton.setColour(
+        juce::TextButton::textColourOffId, warmWhite);
+
+    if (auto* bypass = audioProcessor.apvts.getParameter("BYPASS"))
+        masterBypassButton.setToggleState(
+            bypass->getValue() >= 0.5f, juce::dontSendNotification);
+
+    masterBypassButton.onClick = [this]
+    {
+        if (auto* parameter =
+            audioProcessor.apvts.getParameter("BYPASS"))
         {
-            "Tonal Drive",
-            "Pitch Pulse",
-            "Tonal Wavefold",
-            "Tonal Fuzz"
-        },
-        "mod_mode",
-        modModeAttachment
-    );
+            parameter->setValueNotifyingHost(
+                masterBypassButton.getToggleState() ? 1.0f : 0.0f);
+        }
+    };
 
-    setupSelector(
-        modCharacterBox,
-        modCharacterLabel,
-        "CHARACTER",
-        {
-            "Tube",
-            "Digital",
-            "Hybrid"
-        },
-        "mod_char",
-        modCharacterAttachment
-    );
+    addAndMakeVisible(masterBypassButton);
 
-    setupFootswitch(
-        modOnButton,
-        modOnLabel,
-        "ON",
-        "POWER",
-        "mod_on",
-        modOnAttachment
-    );
-
-    setupFootswitch(
-        modBypassButton,
-        modBypassLabel,
-        "BYPASS",
-        "BYPASS",
-        "mod_bypass",
-        modBypassAttachment
-    );
-
-    // CLASSIC DIST controls
-    clsTitleLabel.setText(
-        "CLASSIC DIST",
-        juce::dontSendNotification
-    );
-
-    clsTitleLabel.setJustificationType(
-        juce::Justification::centred
-    );
-
-    clsTitleLabel.setColour(
-        juce::Label::textColourId,
-        juce::Colour(0xffffd7dc)
-    );
-
-    clsTitleLabel.setFont(
-        juce::Font(20.0f, juce::Font::bold)
-    );
-
-    addAndMakeVisible(clsTitleLabel);
-
-    setupRotary(
-        clsDriveSlider,
-        clsDriveLabel,
-        "DRIVE",
-        "cls_drive",
-        clsDriveAttachment
-    );
-
-    setupRotary(
-        clsMixSlider,
-        clsMixLabel,
-        "MIX",
-        "cls_mix",
-        clsMixAttachment
-    );
-
-    setupSelector(
-        clsModeBox,
-        clsModeLabel,
-        "TYPE",
-        {
-            "Drive",
-            "Overdrive",
-            "Distortion",
-            "Fuzz"
-        },
-        "cls_mode",
-        clsModeAttachment
-    );
-
-    setupSelector(
-        clsCharacterBox,
-        clsCharacterLabel,
-        "CHARACTER",
-        {
-            "Tube",
-            "Digital",
-            "Hybrid"
-        },
-        "cls_char",
-        clsCharacterAttachment
-    );
-
-    setupFootswitch(
-        clsOnButton,
-        clsOnLabel,
-        "ON",
-        "POWER",
-        "cls_on",
-        clsOnAttachment
-    );
-
-    setupFootswitch(
-        clsBypassButton,
-        clsBypassLabel,
-        "BYPASS",
-        "BYPASS",
-        "cls_bypass",
-        clsBypassAttachment
-    );
+    masterBypassLabel.setText(
+        "MASTER", juce::dontSendNotification);
+    masterBypassLabel.setJustificationType(
+        juce::Justification::centred);
+    masterBypassLabel.setColour(
+        juce::Label::textColourId, warmWhite);
+    addAndMakeVisible(masterBypassLabel);
 
     startTimerHz(15);
-
+    refreshChainControls();
     resized();
 }
 
 // ============================================================
-// CONTROL SETUP
+// DESTRUCTOR
+// ============================================================
+
+MODTIONAudioProcessorEditor::~MODTIONAudioProcessorEditor()
+{
+    stopTimer();
+
+    clearUniversalKnobAttachments();
+
+    for (auto& slider : universalKnobs)
+        slider.setLookAndFeel(nullptr);
+
+    masterBypassButton.setLookAndFeel(nullptr);
+
+    for (auto& button : chainEnableButtons)
+        button.setLookAndFeel(nullptr);
+}
+
+// ============================================================
+// ROTARY SETUP
 // ============================================================
 
 void MODTIONAudioProcessorEditor::setupRotary(
@@ -852,49 +541,30 @@ void MODTIONAudioProcessorEditor::setupRotary(
     >& attachment)
 {
     slider.setLookAndFeel(&rotaryLookAndFeel);
-
-    slider.setSliderStyle(
-        juce::Slider::RotaryHorizontalVerticalDrag
-    );
-
+    slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle(
-        juce::Slider::TextBoxBelow,
-        false,
-        66,
-        20
-    );
-
+        juce::Slider::TextBoxBelow, false, 58, 18);
     slider.setRange(0.0, 10.0, 0.01);
 
     slider.setColour(
         juce::Slider::textBoxTextColourId,
-        juce::Colour(0xfff1e5e8)
-    );
-
+        juce::Colour(0xfff1e5e8));
     slider.setColour(
         juce::Slider::textBoxBackgroundColourId,
-        juce::Colour(0xff160e11)
-    );
-
+        juce::Colour(0xff160e11));
     slider.setColour(
         juce::Slider::textBoxOutlineColourId,
-        juce::Colour(0xff70434b)
-    );
-
+        juce::Colour(0xff70434b));
     slider.setColour(
         juce::Slider::textBoxHighlightColourId,
-        juce::Colour(0xffa52b3a)
-    );
+        juce::Colour(0xffa52b3a));
 
     label.setText(labelText, juce::dontSendNotification);
     label.setJustificationType(juce::Justification::centred);
-
     label.setColour(
         juce::Label::textColourId,
-        juce::Colour(0xffe7cbd0)
-    );
-
-    label.setFont(juce::Font(13.0f, juce::Font::bold));
+        juce::Colour(0xffe7cbd0));
+    label.setFont(juce::Font(11.0f, juce::Font::bold));
 
     addAndMakeVisible(slider);
     addAndMakeVisible(label);
@@ -902,27 +572,26 @@ void MODTIONAudioProcessorEditor::setupRotary(
     attachment =
         std::make_unique<
             juce::AudioProcessorValueTreeState::SliderAttachment
-        >(
-            audioProcessor.apvts,
-            parameterID,
-            slider
-        );
+        >(audioProcessor.apvts, parameterID, slider);
 
-    if (auto* parameter = audioProcessor.apvts.getParameter(parameterID))
+    if (auto* parameter =
+        audioProcessor.apvts.getParameter(parameterID))
     {
         if (auto* ranged =
             dynamic_cast<juce::RangedAudioParameter*>(parameter))
         {
-            const float defaultValue =
-                ranged->convertFrom0to1(ranged->getDefaultValue());
-
             slider.setDoubleClickReturnValue(
                 true,
-                static_cast<double>(defaultValue)
-            );
+                static_cast<double>(
+                    ranged->convertFrom0to1(
+                        ranged->getDefaultValue())));
         }
     }
 }
+
+// ============================================================
+// SELECTOR SETUP (KEPT FOR HEADER COMPATIBILITY)
+// ============================================================
 
 void MODTIONAudioProcessorEditor::setupSelector(
     juce::ComboBox& box,
@@ -936,33 +605,22 @@ void MODTIONAudioProcessorEditor::setupSelector(
 {
     label.setText(labelText, juce::dontSendNotification);
     label.setJustificationType(juce::Justification::centred);
-
     label.setColour(
         juce::Label::textColourId,
-        juce::Colour(0xffe7cbd0)
-    );
-
-    label.setFont(juce::Font(11.0f, juce::Font::bold));
+        juce::Colour(0xffe7cbd0));
 
     box.setColour(
         juce::ComboBox::backgroundColourId,
-        juce::Colour(0xff211217)
-    );
-
+        juce::Colour(0xff211217));
     box.setColour(
         juce::ComboBox::textColourId,
-        juce::Colour(0xfff1e5e8)
-    );
-
+        juce::Colour(0xfff1e5e8));
     box.setColour(
         juce::ComboBox::outlineColourId,
-        juce::Colour(0xff81505a)
-    );
-
+        juce::Colour(0xff81505a));
     box.setColour(
         juce::ComboBox::arrowColourId,
-        juce::Colour(0xffe4c4ca)
-    );
+        juce::Colour(0xffe4c4ca));
 
     for (int i = 0; i < items.size(); ++i)
         box.addItem(items[i], i + 1);
@@ -973,12 +631,12 @@ void MODTIONAudioProcessorEditor::setupSelector(
     attachment =
         std::make_unique<
             juce::AudioProcessorValueTreeState::ComboBoxAttachment
-        >(
-            audioProcessor.apvts,
-            parameterID,
-            box
-        );
+        >(audioProcessor.apvts, parameterID, box);
 }
+
+// ============================================================
+// FOOTSWITCH SETUP (KEPT FOR HEADER COMPATIBILITY)
+// ============================================================
 
 void MODTIONAudioProcessorEditor::setupFootswitch(
     juce::TextButton& button,
@@ -993,16 +651,6 @@ void MODTIONAudioProcessorEditor::setupFootswitch(
     button.setButtonText(buttonText);
     button.setClickingTogglesState(true);
 
-    button.setColour(
-        juce::TextButton::textColourOffId,
-        juce::Colour(0xfff4e8eb)
-    );
-
-    button.setColour(
-        juce::TextButton::textColourOnId,
-        juce::Colours::white
-    );
-
     if (buttonText == "BYPASS")
         button.setLookAndFeel(&ledButtonLookAndFeel);
     else
@@ -1010,13 +658,9 @@ void MODTIONAudioProcessorEditor::setupFootswitch(
 
     label.setText(labelText, juce::dontSendNotification);
     label.setJustificationType(juce::Justification::centred);
-
     label.setColour(
         juce::Label::textColourId,
-        juce::Colour(0xffc9b9bd)
-    );
-
-    label.setFont(juce::Font(10.0f, juce::Font::bold));
+        juce::Colour(0xffc9b9bd));
 
     addAndMakeVisible(button);
     addAndMakeVisible(label);
@@ -1024,34 +668,634 @@ void MODTIONAudioProcessorEditor::setupFootswitch(
     attachment =
         std::make_unique<
             juce::AudioProcessorValueTreeState::ButtonAttachment
-        >(
-            audioProcessor.apvts,
-            parameterID,
-            button
-        );
+        >(audioProcessor.apvts, parameterID, button);
 }
-
 // ============================================================
-// DESTRUCTOR
+// UNIVERSAL KNOBS
 // ============================================================
 
-MODTIONAudioProcessorEditor::~MODTIONAudioProcessorEditor()
+void MODTIONAudioProcessorEditor::clearUniversalKnobAttachments()
 {
-    stopTimer();
+    for (int i = 0; i < universalKnobCount; ++i)
+    {
+        universalKnobAttachments[static_cast<std::size_t>(i)].reset();
 
-    modDriveSlider.setLookAndFeel(nullptr);
-    modMixSlider.setLookAndFeel(nullptr);
-
-    clsDriveSlider.setLookAndFeel(nullptr);
-    clsMixSlider.setLookAndFeel(nullptr);
-
-    modOnButton.setLookAndFeel(nullptr);
-    modBypassButton.setLookAndFeel(nullptr);
-
-    clsOnButton.setLookAndFeel(nullptr);
-    clsBypassButton.setLookAndFeel(nullptr);
+        universalKnobs[static_cast<std::size_t>(i)].setVisible(false);
+        universalKnobLabels[static_cast<std::size_t>(i)].setVisible(false);
+        universalKnobValueLabels[static_cast<std::size_t>(i)].setVisible(false);
+    }
 }
 
+void MODTIONAudioProcessorEditor::setupUniversalKnobs()
+{
+    for (int i = 0; i < universalKnobCount; ++i)
+    {
+        auto& slider = universalKnobs[static_cast<std::size_t>(i)];
+        auto& label = universalKnobLabels[static_cast<std::size_t>(i)];
+        auto& valueLabel =
+            universalKnobValueLabels[static_cast<std::size_t>(i)];
+
+        slider.setLookAndFeel(&rotaryLookAndFeel);
+        slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+        slider.setTextBoxStyle(
+            juce::Slider::NoTextBox, false, 0, 0);
+        slider.setRange(0.0, 10.0, 0.01);
+        slider.setDoubleClickReturnValue(true, 0.0);
+
+        label.setJustificationType(juce::Justification::centred);
+        label.setColour(
+            juce::Label::textColourId,
+            juce::Colour(0xffe7cbd0));
+        label.setFont(juce::Font(10.0f, juce::Font::bold));
+
+        valueLabel.setJustificationType(juce::Justification::centred);
+        valueLabel.setColour(
+            juce::Label::textColourId,
+            juce::Colour(0xffd6b7bd));
+        valueLabel.setFont(juce::Font(9.0f));
+
+        slider.onValueChange = [this, i]
+        {
+            auto& current =
+                universalKnobs[static_cast<std::size_t>(i)];
+
+            universalKnobValueLabels[static_cast<std::size_t>(i)]
+                .setText(
+                    juce::String(current.getValue(), 2),
+                    juce::dontSendNotification);
+        };
+
+        addAndMakeVisible(slider);
+        addAndMakeVisible(label);
+        addAndMakeVisible(valueLabel);
+
+        slider.setVisible(false);
+        label.setVisible(false);
+        valueLabel.setVisible(false);
+    }
+}
+
+void MODTIONAudioProcessorEditor::assignUniversalKnobs(
+    modtion::EffectType effectType)
+{
+    clearUniversalKnobAttachments();
+
+    std::array<juce::String, universalKnobCount> parameterIDs {};
+    std::array<juce::String, universalKnobCount> parameterNames {};
+
+    int count = 0;
+
+    if (effectType == modtion::EffectType::ModDist)
+    {
+        parameterIDs = {
+            "mod_pitch",
+            "mod_scale",
+            "mod_root",
+            "mod_rate",
+            "mod_depth",
+            "mod_drive",
+            "mod_tone",
+            "mod_mix",
+            "", ""
+        };
+
+        parameterNames = {
+            "PITCH",
+            "SCALE",
+            "ROOT",
+            "RATE",
+            "DEPTH",
+            "DRIVE",
+            "TONE",
+            "MIX",
+            "", ""
+        };
+
+        count = 8;
+    }
+    else if (effectType == modtion::EffectType::ClassicDist)
+    {
+        parameterIDs = {
+            "cls_drive",
+            "cls_tone",
+            "cls_bias",
+            "cls_body",
+            "cls_mix",
+            "", "", "", "", ""
+        };
+
+        parameterNames = {
+            "DRIVE",
+            "TONE",
+            "BIAS",
+            "BODY",
+            "MIX",
+            "", "", "", "", ""
+        };
+
+        count = 5;
+    }
+
+    for (int i = 0; i < count; ++i)
+    {
+        const auto index = static_cast<std::size_t>(i);
+
+        if (parameterIDs[index].isEmpty())
+            continue;
+
+        if (audioProcessor.apvts.getParameter(parameterIDs[index]) == nullptr)
+            continue;
+
+        setupRotary(
+            universalKnobs[index],
+            universalKnobLabels[index],
+            parameterNames[index],
+            parameterIDs[index],
+            universalKnobAttachments[index]);
+
+        universalKnobs[index].setVisible(true);
+        universalKnobLabels[index].setVisible(true);
+        universalKnobValueLabels[index].setVisible(true);
+
+        universalKnobValueLabels[index].setText(
+            juce::String(universalKnobs[index].getValue(), 2),
+            juce::dontSendNotification);
+    }
+
+    updateUniversalKnobLabels();
+    resized();
+}
+
+void MODTIONAudioProcessorEditor::updateUniversalKnobLabels()
+{
+    for (int i = 0; i < universalKnobCount; ++i)
+    {
+        auto& slider = universalKnobs[static_cast<std::size_t>(i)];
+        auto& valueLabel =
+            universalKnobValueLabels[static_cast<std::size_t>(i)];
+
+        if (!slider.isVisible())
+            continue;
+
+        valueLabel.setText(
+            juce::String(slider.getValue(), 2),
+            juce::dontSendNotification);
+    }
+}
+
+void MODTIONAudioProcessorEditor::updateSelectedEffectDisplay()
+{
+    if (selectedEffectId == 0)
+    {
+        selectedEffectTitleLabel.setText(
+            "NO EFFECT SELECTED",
+            juce::dontSendNotification);
+
+        selectedEffectCategoryLabel.setText(
+            "EFFECT CHAIN",
+            juce::dontSendNotification);
+
+        selectedEffectDescriptionLabel.setText(
+            "Add an effect to begin",
+            juce::dontSendNotification);
+
+        clearUniversalKnobAttachments();
+        return;
+    }
+
+    const int count = audioProcessor.getChainSize();
+
+    for (int i = 0; i < count; ++i)
+    {
+        modtion::EffectInstance entry;
+
+        if (!audioProcessor.getChainEntry(i, entry))
+            continue;
+
+        if (entry.id != selectedEffectId)
+            continue;
+
+        const auto* definition =
+            modtion::definitionFor(entry.type);
+
+        if (definition == nullptr)
+            return;
+
+        selectedEffectTitleLabel.setText(
+            definition->name,
+            juce::dontSendNotification);
+
+        selectedEffectCategoryLabel.setText(
+            definition->category,
+            juce::dontSendNotification);
+
+        selectedEffectDescriptionLabel.setText(
+            entry.enabled
+                ? "SELECTED EFFECT  /  ACTIVE"
+                : "SELECTED EFFECT  /  DISABLED",
+            juce::dontSendNotification);
+
+        assignUniversalKnobs(entry.type);
+        return;
+    }
+
+    selectedEffectId = 0;
+    selectedChainIndex = -1;
+
+    updateSelectedEffectDisplay();
+}
+
+// ============================================================
+// EFFECT CHAIN SETUP
+// ============================================================
+
+void MODTIONAudioProcessorEditor::setupChainControls()
+{
+    for (int i = 0; i < chainSlotCount; ++i)
+    {
+        const auto index = static_cast<std::size_t>(i);
+
+        auto& slotButton = chainSlotButtons[index];
+        auto& enableButton = chainEnableButtons[index];
+        auto& mixSlider = chainMixSliders[index];
+        auto& mixLabel = chainMixLabels[index];
+
+        slotButton.setButtonText("EMPTY");
+        slotButton.setColour(
+            juce::TextButton::buttonColourId,
+            juce::Colour(0xff241117));
+        slotButton.setColour(
+            juce::TextButton::buttonOnColourId,
+            juce::Colour(0xff74303d));
+        slotButton.setColour(
+            juce::TextButton::textColourOffId,
+            warmWhite);
+        slotButton.setColour(
+            juce::TextButton::textColourOnId,
+            juce::Colours::white);
+
+        slotButton.onClick = [this, i]
+        {
+            selectChainEffect(i);
+        };
+
+        addAndMakeVisible(slotButton);
+
+        enableButton.setButtonText("ON");
+        enableButton.setClickingTogglesState(true);
+        enableButton.setColour(
+            juce::ToggleButton::textColourId,
+            warmWhite);
+        enableButton.setLookAndFeel(&footswitchLookAndFeel);
+
+        enableButton.onClick = [this, i]
+        {
+            setChainEffectEnabled(
+                i,
+                chainEnableButtons[static_cast<std::size_t>(i)]
+                    .getToggleState());
+        };
+
+        addAndMakeVisible(enableButton);
+
+        mixSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+        mixSlider.setTextBoxStyle(
+            juce::Slider::NoTextBox, false, 0, 0);
+        mixSlider.setRange(0.0, 10.0, 0.01);
+        mixSlider.setValue(10.0, juce::dontSendNotification);
+        mixSlider.setColour(
+            juce::Slider::trackColourId,
+            juce::Colour(0xffb64a5b));
+        mixSlider.setColour(
+            juce::Slider::thumbColourId,
+            juce::Colour(0xffe4d9dc));
+        mixSlider.setColour(
+            juce::Slider::backgroundColourId,
+            juce::Colour(0xff211217));
+
+        mixSlider.onValueChange = [this, i]
+        {
+            setChainEffectMix(
+                i,
+                static_cast<float>(
+                    chainMixSliders[static_cast<std::size_t>(i)]
+                        .getValue()));
+        };
+
+        addAndMakeVisible(mixSlider);
+
+        mixLabel.setText("MIX 10.0", juce::dontSendNotification);
+        mixLabel.setJustificationType(juce::Justification::centred);
+        mixLabel.setColour(
+            juce::Label::textColourId,
+            juce::Colour(0xffd5bdc2));
+        mixLabel.setFont(juce::Font(8.0f));
+        addAndMakeVisible(mixLabel);
+
+        slotButton.setVisible(false);
+        enableButton.setVisible(false);
+        mixSlider.setVisible(false);
+        mixLabel.setVisible(false);
+    }
+
+    addModDistButton.setButtonText("+ MOD DIST");
+    addClassicDistButton.setButtonText("+ CLASSIC DIST");
+    removeEffectButton.setButtonText("REMOVE");
+    moveEffectUpButton.setButtonText("UP");
+    moveEffectDownButton.setButtonText("DOWN");
+
+    for (auto* button : {
+        &addModDistButton,
+        &addClassicDistButton,
+        &removeEffectButton,
+        &moveEffectUpButton,
+        &moveEffectDownButton
+    })
+    {
+        button->setColour(
+            juce::TextButton::buttonColourId,
+            juce::Colour(0xff351923));
+        button->setColour(
+            juce::TextButton::buttonOnColourId,
+            juce::Colour(0xff71303d));
+        button->setColour(
+            juce::TextButton::textColourOffId,
+            warmWhite);
+        addAndMakeVisible(*button);
+    }
+
+    addModDistButton.onClick = [this]
+    {
+        addChainEffect(modtion::EffectType::ModDist);
+    };
+
+    addClassicDistButton.onClick = [this]
+    {
+        addChainEffect(modtion::EffectType::ClassicDist);
+    };
+
+    removeEffectButton.onClick = [this]
+    {
+        removeSelectedEffect();
+    };
+
+    moveEffectUpButton.onClick = [this]
+    {
+        moveSelectedEffect(-1);
+    };
+
+    moveEffectDownButton.onClick = [this]
+    {
+        moveSelectedEffect(1);
+    };
+
+    chainStatusLabel.setText(
+        "EFFECT CHAIN  /  0 OF 10",
+        juce::dontSendNotification);
+    chainStatusLabel.setJustificationType(
+        juce::Justification::centredLeft);
+    chainStatusLabel.setColour(
+        juce::Label::textColourId, warmWhite);
+    chainStatusLabel.setFont(
+        juce::Font(10.0f, juce::Font::bold));
+    addAndMakeVisible(chainStatusLabel);
+}
+
+// ============================================================
+// CHAIN REFRESH
+// ============================================================
+
+void MODTIONAudioProcessorEditor::refreshChainControls()
+{
+    const int count = juce::jlimit(
+        0, chainSlotCount, audioProcessor.getChainSize());
+
+    for (int i = 0; i < chainSlotCount; ++i)
+    {
+        const auto index = static_cast<std::size_t>(i);
+
+        auto& slotButton = chainSlotButtons[index];
+        auto& enableButton = chainEnableButtons[index];
+        auto& mixSlider = chainMixSliders[index];
+        auto& mixLabel = chainMixLabels[index];
+
+        modtion::EffectInstance entry;
+        const bool valid =
+            i < count && audioProcessor.getChainEntry(i, entry);
+
+        slotButton.setVisible(valid);
+        enableButton.setVisible(valid);
+        mixSlider.setVisible(valid);
+        mixLabel.setVisible(valid);
+
+        if (!valid)
+        {
+            slotButton.setButtonText("EMPTY");
+            continue;
+        }
+
+        const auto* definition =
+            modtion::definitionFor(entry.type);
+
+        const juce::String name =
+            definition != nullptr
+                ? juce::String(definition->name)
+                : juce::String("UNKNOWN");
+
+        slotButton.setButtonText(
+            juce::String(i + 1) + ". " + name);
+
+        slotButton.setToggleState(
+            entry.id == selectedEffectId,
+            juce::dontSendNotification);
+
+        enableButton.setToggleState(
+            entry.enabled,
+            juce::dontSendNotification);
+
+        enableButton.setButtonText(
+            entry.enabled ? "ON" : "OFF");
+
+        mixSlider.setValue(
+            entry.mix,
+            juce::dontSendNotification);
+
+        mixLabel.setText(
+            "MIX " + juce::String(entry.mix, 1),
+            juce::dontSendNotification);
+
+        if (entry.id == selectedEffectId)
+            selectedChainIndex = i;
+    }
+
+    chainStatusLabel.setText(
+        "EFFECT CHAIN  /  "
+        + juce::String(count)
+        + " OF "
+        + juce::String(chainSlotCount),
+        juce::dontSendNotification);
+
+    const bool hasSelection = selectedEffectId != 0;
+
+    removeEffectButton.setEnabled(hasSelection);
+    moveEffectUpButton.setEnabled(
+        hasSelection && selectedChainIndex > 0);
+    moveEffectDownButton.setEnabled(
+        hasSelection && selectedChainIndex >= 0
+            && selectedChainIndex < count - 1);
+
+    addModDistButton.setEnabled(count < chainSlotCount);
+    addClassicDistButton.setEnabled(count < chainSlotCount);
+
+    updateSelectedEffectDisplay();
+}
+
+// ============================================================
+// SELECT EFFECT
+// ============================================================
+
+void MODTIONAudioProcessorEditor::selectChainEffect(int index)
+{
+    modtion::EffectInstance entry;
+
+    if (!audioProcessor.getChainEntry(index, entry))
+        return;
+
+    selectedChainIndex = index;
+    selectedEffectId = entry.id;
+
+    refreshChainControls();
+    repaint();
+}
+
+// ============================================================
+// ADD EFFECT
+// ============================================================
+
+void MODTIONAudioProcessorEditor::addChainEffect(
+    modtion::EffectType effectType)
+{
+    if (audioProcessor.getChainSize() >= chainSlotCount)
+        return;
+
+    std::uint32_t newId = 0;
+
+    if (!audioProcessor.addEffectToChain(effectType, &newId))
+        return;
+
+    selectedEffectId = newId;
+    selectedChainIndex = audioProcessor.getChainSize() - 1;
+
+    refreshChainControls();
+    repaint();
+}
+
+// ============================================================
+// REMOVE SELECTED EFFECT
+// ============================================================
+
+void MODTIONAudioProcessorEditor::removeSelectedEffect()
+{
+    if (selectedEffectId == 0)
+        return;
+
+    const int oldIndex = selectedChainIndex;
+
+    if (!audioProcessor.removeEffectFromChain(selectedEffectId))
+        return;
+
+    selectedEffectId = 0;
+    selectedChainIndex = -1;
+
+    const int newCount = audioProcessor.getChainSize();
+
+    if (newCount > 0)
+    {
+        const int nextIndex = juce::jlimit(
+            0, newCount - 1, oldIndex);
+
+        modtion::EffectInstance entry;
+
+        if (audioProcessor.getChainEntry(nextIndex, entry))
+        {
+            selectedEffectId = entry.id;
+            selectedChainIndex = nextIndex;
+        }
+    }
+
+    refreshChainControls();
+    repaint();
+}
+
+// ============================================================
+// MOVE SELECTED EFFECT
+// ============================================================
+
+void MODTIONAudioProcessorEditor::moveSelectedEffect(int direction)
+{
+    if (selectedEffectId == 0 || direction == 0)
+        return;
+
+    const int count = audioProcessor.getChainSize();
+    const int destination = selectedChainIndex + direction;
+
+    if (destination < 0 || destination >= count)
+        return;
+
+    if (!audioProcessor.moveEffectInChain(
+        selectedEffectId, destination))
+        return;
+
+    selectedChainIndex = destination;
+
+    refreshChainControls();
+    repaint();
+}
+
+// ============================================================
+// ENABLE / DISABLE CHAIN SLOT
+// ============================================================
+
+void MODTIONAudioProcessorEditor::setChainEffectEnabled(
+    int index,
+    bool enabled)
+{
+    modtion::EffectInstance entry;
+
+    if (!audioProcessor.getChainEntry(index, entry))
+        return;
+
+    if (!audioProcessor.setChainEffectEnabled(entry.id, enabled))
+        return;
+
+    refreshChainControls();
+    repaint();
+}
+
+// ============================================================
+// CHAIN SLOT MIX
+// ============================================================
+
+void MODTIONAudioProcessorEditor::setChainEffectMix(
+    int index,
+    float mix)
+{
+    if (!std::isfinite(mix))
+        return;
+
+    modtion::EffectInstance entry;
+
+    if (!audioProcessor.getChainEntry(index, entry))
+        return;
+
+    const float safeMix = juce::jlimit(0.0f, 10.0f, mix);
+
+    audioProcessor.setChainEffectMix(entry.id, safeMix);
+
+    chainMixLabels[static_cast<std::size_t>(index)].setText(
+        "MIX " + juce::String(safeMix, 1),
+        juce::dontSendNotification);
+}
 // ============================================================
 // TIMER
 // ============================================================
@@ -1074,10 +1318,8 @@ void MODTIONAudioProcessorEditor::timerCallback()
     const float target = peak < 1.0e-6f
         ? 0.0f
         : juce::jlimit(
-            0.0f,
-            1.0f,
-            (20.0f * std::log10(peak) + 20.0f) / 23.0f
-        );
+            0.0f, 1.0f,
+            (20.0f * std::log10(peak) + 20.0f) / 23.0f);
 
     const double now =
         juce::Time::getMillisecondCounterHiRes();
@@ -1089,30 +1331,22 @@ void MODTIONAudioProcessorEditor::timerCallback()
     else
     {
         const float dt = static_cast<float>(
-            juce::jlimit(
-                1.0,
-                100.0,
-                now - lastMeterUpdateMs
-            )
-        );
+            juce::jlimit(1.0, 100.0, now - lastMeterUpdateMs));
 
         const float tau = target > displayPeakMono
             ? 60.0f
             : 300.0f;
 
         const float alpha = 1.0f - std::exp(-dt / tau);
-
-        displayPeakMono +=
-            alpha * (target - displayPeakMono);
+        displayPeakMono += alpha * (target - displayPeakMono);
     }
 
     lastMeterUpdateMs = now;
-
     repaint();
 }
 
 // ============================================================
-// SCALE AND NAVIGATION
+// SCALE AND DISPLAY NAVIGATION
 // ============================================================
 
 void MODTIONAudioProcessorEditor::setUiScale(float newScale)
@@ -1123,20 +1357,16 @@ void MODTIONAudioProcessorEditor::setUiScale(float newScale)
 
     setSize(
         juce::roundToInt(
-            static_cast<float>(designWidth) * uiScale
-        ),
+            static_cast<float>(designWidth) * uiScale),
         juce::roundToInt(
-            static_cast<float>(designHeight) * uiScale
-        )
-    );
+            static_cast<float>(designHeight) * uiScale));
 }
 
 void MODTIONAudioProcessorEditor::changeDisplayPage(int direction)
 {
     constexpr int pageCount = 6;
 
-    int pageIndex =
-        static_cast<int>(currentPage) + direction;
+    int pageIndex = static_cast<int>(currentPage) + direction;
 
     if (pageIndex < 0)
         pageIndex = pageCount - 1;
@@ -1147,7 +1377,6 @@ void MODTIONAudioProcessorEditor::changeDisplayPage(int direction)
     currentPage = static_cast<DisplayPage>(pageIndex);
 
     audioProcessor.setDisplayPage(pageIndex);
-
     repaint();
 }
 
@@ -1159,36 +1388,35 @@ void MODTIONAudioProcessorEditor::paint(juce::Graphics& g)
 {
     g.fillAll(backgroundColour);
 
-    g.addTransform(
-        juce::AffineTransform::scale(uiScale)
-    );
+    g.addTransform(juce::AffineTransform::scale(uiScale));
 
-    const bool modActive =
-        readRawParameter(audioProcessor.apvts, "mod_on", 1.0f) > 0.5f
-        && readRawParameter(audioProcessor.apvts, "mod_bypass", 0.0f) < 0.5f;
+    bool anyPedalActive = false;
+    const int chainCount = audioProcessor.getChainSize();
 
-    const bool classicActive =
-        readRawParameter(audioProcessor.apvts, "cls_on", 1.0f) > 0.5f
-        && readRawParameter(audioProcessor.apvts, "cls_bypass", 0.0f) < 0.5f;
+    for (int i = 0; i < chainCount; ++i)
+    {
+        modtion::EffectInstance entry;
 
-    const bool anyPedalActive = modActive || classicActive;
+        if (audioProcessor.getChainEntry(i, entry)
+            && entry.enabled)
+        {
+            anyPedalActive = true;
+            break;
+        }
+    }
+
+    const bool masterBypassed =
+        readRawParameter(audioProcessor.apvts, "BYPASS", 0.0f) > 0.5f;
 
     const juce::Rectangle<float> body(
-        8.0f,
-        8.0f,
-        984.0f,
-        744.0f
-    );
+        8.0f, 8.0f, 984.0f, 744.0f);
 
     juce::ColourGradient bodyGradient(
         juce::Colour(0xff69212f),
-        0.0f,
-        0.0f,
+        0.0f, 0.0f,
         darkBurgundy,
-        0.0f,
-        static_cast<float>(designHeight),
-        false
-    );
+        0.0f, static_cast<float>(designHeight),
+        false);
 
     bodyGradient.addColour(0.42, burgundyColour);
 
@@ -1197,13 +1425,10 @@ void MODTIONAudioProcessorEditor::paint(juce::Graphics& g)
 
     juce::ColourGradient frameGradient(
         juce::Colour(0xffd0c8ca),
-        0.0f,
-        8.0f,
+        0.0f, 8.0f,
         juce::Colour(0xff454044),
-        0.0f,
-        752.0f,
-        false
-    );
+        0.0f, 752.0f,
+        false);
 
     g.setGradientFill(frameGradient);
     g.drawRoundedRectangle(body, 18.0f, 3.0f);
@@ -1211,23 +1436,19 @@ void MODTIONAudioProcessorEditor::paint(juce::Graphics& g)
     g.setColour(juce::Colour(0xff170c10));
     g.drawRoundedRectangle(body.reduced(7.0f), 14.0f, 2.0f);
 
-    // Metal side rails
+    // Metal side rails.
     juce::ColourGradient metal(
         juce::Colour(0xffe0dadd),
-        0.0f,
-        0.0f,
+        0.0f, 0.0f,
         juce::Colour(0xff555052),
-        0.0f,
-        1.0f,
-        false
-    );
+        0.0f, 1.0f,
+        false);
 
     g.setGradientFill(metal);
-
     g.fillRoundedRectangle(19.0f, 35.0f, 13.0f, 690.0f, 5.0f);
     g.fillRoundedRectangle(968.0f, 35.0f, 13.0f, 690.0f, 5.0f);
 
-    // Screws
+    // Chassis screws.
     for (int i = 0; i < 4; ++i)
     {
         const float y = 55.0f + static_cast<float>(i) * 215.0f;
@@ -1243,116 +1464,76 @@ void MODTIONAudioProcessorEditor::paint(juce::Graphics& g)
     }
 
     g.setColour(
-        anyPedalActive
+        anyPedalActive && !masterBypassed
             ? neonRed
-            : juce::Colour(0xff4b3438)
-    );
+            : juce::Colour(0xff4b3438));
 
     g.fillRoundedRectangle(80.0f, 111.0f, 840.0f, 2.0f, 1.0f);
 
-    // Speakers
+    // Speakers.
     drawSpeaker(g, 110.0f, 257.0f, 134.0f);
     drawSpeaker(g, 890.0f, 257.0f, 134.0f);
 
-    // Screen
+    // Main display.
     drawDisplay(
         g,
         juce::Rectangle<float>(
-            230.0f,
-            135.0f,
-            540.0f,
-            245.0f
-        ),
-        anyPedalActive
-    );
+            230.0f, 135.0f, 540.0f, 245.0f),
+        !masterBypassed);
 
-    // Pedal housings
-    const juce::Rectangle<float> modPanel(
-        55.0f,
-        390.0f,
-        435.0f,
-        330.0f
-    );
+    // Chain housing.
+    const juce::Rectangle<float> chainPanel(
+        48.0f, 390.0f, 904.0f, 112.0f);
 
-    const juce::Rectangle<float> classicPanel(
-        510.0f,
-        390.0f,
-        435.0f,
-        330.0f
-    );
+    g.setColour(juce::Colour(0xff160a0e));
+    g.fillRoundedRectangle(
+        chainPanel.translated(0.0f, 4.0f), 9.0f);
 
-    auto drawPedalPanel = [&g](
-        const juce::Rectangle<float>& panel,
-        bool active)
-    {
-        g.setColour(juce::Colour(0xff160a0e));
-        g.fillRoundedRectangle(
-            panel.translated(0.0f, 5.0f),
-            13.0f
-        );
+    juce::ColourGradient chainGradient(
+        juce::Colour(0xff55202c),
+        chainPanel.getX(), chainPanel.getY(),
+        juce::Colour(0xff210d13),
+        chainPanel.getRight(), chainPanel.getBottom(),
+        false);
 
-        juce::ColourGradient panelGradient(
-            juce::Colour(0xff5b1d2b),
-            panel.getX(),
-            panel.getY(),
-            juce::Colour(0xff210d13),
-            panel.getRight(),
-            panel.getBottom(),
-            false
-        );
+    g.setGradientFill(chainGradient);
+    g.fillRoundedRectangle(chainPanel, 9.0f);
 
-        panelGradient.addColour(
-            0.45,
-            juce::Colour(0xff39131d)
-        );
+    g.setColour(juce::Colour(0xffa77b83));
+    g.drawRoundedRectangle(chainPanel, 9.0f, 1.2f);
 
-        g.setGradientFill(panelGradient);
-        g.fillRoundedRectangle(panel, 13.0f);
+    // Universal control housing.
+    const juce::Rectangle<float> controlsPanel(
+        48.0f, 510.0f, 904.0f, 210.0f);
 
-        g.setColour(juce::Colour(0xffa77b83));
-        g.drawRoundedRectangle(panel, 13.0f, 1.4f);
+    g.setColour(juce::Colour(0xff160a0e));
+    g.fillRoundedRectangle(
+        controlsPanel.translated(0.0f, 4.0f), 10.0f);
 
-        g.setColour(
-            active
-                ? juce::Colour(0x66ff4358)
-                : juce::Colour(0x33444444)
-        );
+    juce::ColourGradient controlsGradient(
+        juce::Colour(0xff4a1b27),
+        controlsPanel.getX(), controlsPanel.getY(),
+        juce::Colour(0xff1d0b11),
+        controlsPanel.getRight(), controlsPanel.getBottom(),
+        false);
 
-        g.drawRoundedRectangle(
-            panel.reduced(4.0f),
-            10.0f,
-            1.0f
-        );
+    g.setGradientFill(controlsGradient);
+    g.fillRoundedRectangle(controlsPanel, 10.0f);
 
-        g.setColour(juce::Colour(0x55ffffff));
-
-        g.drawLine(
-            panel.getX() + 20.0f,
-            panel.getY() + 43.0f,
-            panel.getRight() - 20.0f,
-            panel.getY() + 43.0f,
-            1.0f
-        );
-    };
-
-    drawPedalPanel(modPanel, modActive);
-    drawPedalPanel(classicPanel, classicActive);
+    g.setColour(juce::Colour(0xff9c6e78));
+    g.drawRoundedRectangle(controlsPanel, 10.0f, 1.2f);
 
     g.setColour(juce::Colour(0xffc4aeb3));
     g.setFont(juce::Font(9.0f));
 
     g.drawText(
         "HUNTERICE RECORDS",
-        40,
-        731,
-        200,
-        14,
-        juce::Justification::centredLeft
-    );
+        40, 731, 200, 14,
+        juce::Justification::centredLeft);
 }
 
 // ============================================================
-// DISPLAY
+// DISPLAY FRAME
 // ============================================================
 
 void MODTIONAudioProcessorEditor::drawDisplay(
@@ -1362,13 +1543,10 @@ void MODTIONAudioProcessorEditor::drawDisplay(
 {
     juce::ColourGradient frame(
         juce::Colour(0xffe1dadd),
-        area.getX(),
-        area.getY(),
+        area.getX(), area.getY(),
         juce::Colour(0xff4a4448),
-        area.getRight(),
-        area.getBottom(),
-        false
-    );
+        area.getRight(), area.getBottom(),
+        false);
 
     g.setGradientFill(frame);
     g.fillRoundedRectangle(area, 12.0f);
@@ -1382,13 +1560,10 @@ void MODTIONAudioProcessorEditor::drawDisplay(
 
     juce::ColourGradient glass(
         juce::Colour(0xff101b20),
-        screen.getX(),
-        screen.getY(),
+        screen.getX(), screen.getY(),
         juce::Colour(0xff030608),
-        screen.getRight(),
-        screen.getBottom(),
-        false
-    );
+        screen.getRight(), screen.getBottom(),
+        false);
 
     g.setGradientFill(glass);
     g.fillRoundedRectangle(screen, 5.0f);
@@ -1402,17 +1577,19 @@ void MODTIONAudioProcessorEditor::drawDisplay(
         g.setFont(juce::Font(12.0f));
 
         g.drawText(
-            "MODTION  /  STANDBY",
+            "MODTION  /  MASTER BYPASS",
             screen,
-            juce::Justification::centred
-        );
-
+            juce::Justification::centred);
         return;
     }
 
     drawScreenGlow(g, screen);
     drawDisplayContent(g, screen);
 }
+
+// ============================================================
+// DISPLAY CONTENT
+// ============================================================
 
 void MODTIONAudioProcessorEditor::drawDisplayContent(
     juce::Graphics& g,
@@ -1428,10 +1605,7 @@ void MODTIONAudioProcessorEditor::drawDisplayContent(
     };
 
     const int pageIndex = juce::jlimit(
-        0,
-        5,
-        static_cast<int>(currentPage)
-    );
+        0, 5, static_cast<int>(currentPage));
 
     g.setColour(juce::Colour(0xffe3dce0));
     g.setFont(juce::Font(13.0f, juce::Font::bold));
@@ -1442,8 +1616,7 @@ void MODTIONAudioProcessorEditor::drawDisplayContent(
         area.getY() + 7.0f,
         area.getWidth() - 32.0f,
         21.0f,
-        juce::Justification::centredLeft
-    );
+        juce::Justification::centredLeft);
 
     g.setColour(juce::Colour(0xff78878c));
     g.setFont(juce::Font(8.0f));
@@ -1456,8 +1629,7 @@ void MODTIONAudioProcessorEditor::drawDisplayContent(
             area.getBottom() - 17.0f,
             area.getWidth() - 32.0f,
             11.0f,
-            juce::Justification::centredRight
-        );
+            juce::Justification::centredRight);
     }
     else
     {
@@ -1467,8 +1639,7 @@ void MODTIONAudioProcessorEditor::drawDisplayContent(
             area.getBottom() - 17.0f,
             area.getWidth() - 32.0f,
             11.0f,
-            juce::Justification::centredRight
-        );
+            juce::Justification::centredRight);
     }
 
     auto content = area.reduced(18.0f, 35.0f);
@@ -1503,7 +1674,7 @@ void MODTIONAudioProcessorEditor::drawDisplayContent(
 }
 
 // ============================================================
-// SPECTRUM
+// SPECTRUM PREVIEW
 // ============================================================
 
 void MODTIONAudioProcessorEditor::drawSpectrum(
@@ -1516,19 +1687,16 @@ void MODTIONAudioProcessorEditor::drawSpectrum(
 
     for (int i = 0; i < 32; ++i)
     {
-        const float position =
-            static_cast<float>(i) / 31.0f;
+        const float position = static_cast<float>(i) / 31.0f;
 
         const float envelope =
             0.15f + 0.72f * std::exp(-position * 3.0f);
 
         const float variation =
             0.16f * std::abs(
-                std::sin(static_cast<float>(i) * 1.71f)
-            );
+                std::sin(static_cast<float>(i) * 1.71f));
 
-        const float barHeight =
-            area.getHeight()
+        const float barHeight = area.getHeight()
             * juce::jlimit(0.08f, 0.95f, envelope + variation);
 
         const float barX =
@@ -1544,29 +1712,19 @@ void MODTIONAudioProcessorEditor::drawSpectrum(
                     : juce::Colour(0xffd75a70);
 
         g.setColour(colour.withAlpha(0.18f));
-
         g.fillRoundedRectangle(
-            barX - 1.0f,
-            barY - 2.0f,
-            barWidth,
-            barHeight + 3.0f,
-            2.0f
-        );
+            barX - 1.0f, barY - 2.0f,
+            barWidth, barHeight + 3.0f, 2.0f);
 
         g.setColour(colour);
-
         g.fillRoundedRectangle(
-            barX + 1.0f,
-            barY,
-            barWidth - 2.0f,
-            barHeight,
-            1.5f
-        );
+            barX + 1.0f, barY,
+            barWidth - 2.0f, barHeight, 1.5f);
     }
 }
 
 // ============================================================
-// WAVEFORM
+// WAVEFORM PREVIEW
 // ============================================================
 
 void MODTIONAudioProcessorEditor::drawWaveform(
@@ -1591,11 +1749,9 @@ void MODTIONAudioProcessorEditor::drawWaveform(
         const float envelope =
             0.65f + 0.2f * std::sin(t * 9.0f);
 
-        const float wave =
-            std::sin(t * 35.0f) * envelope;
+        const float wave = std::sin(t * 35.0f) * envelope;
 
-        const float y =
-            area.getCentreY()
+        const float y = area.getCentreY()
             - wave * area.getHeight() * 0.38f;
 
         if (i == 0)
@@ -1618,7 +1774,7 @@ void MODTIONAudioProcessorEditor::drawWaveform(
 }
 
 // ============================================================
-// OSCILLOSCOPE
+// OSCILLOSCOPE PREVIEW
 // ============================================================
 
 void MODTIONAudioProcessorEditor::drawOscilloscope(
@@ -1630,15 +1786,11 @@ void MODTIONAudioProcessorEditor::drawOscilloscope(
     const float centreY = area.getCentreY();
 
     g.setColour(juce::Colour(0xff304c42));
-
     g.drawHorizontalLine(
         juce::roundToInt(centreY),
-        area.getX(),
-        area.getRight()
-    );
+        area.getX(), area.getRight());
 
     juce::Path wave;
-
     constexpr int pointCount = 220;
 
     for (int i = 0; i < pointCount; ++i)
@@ -1647,13 +1799,11 @@ void MODTIONAudioProcessorEditor::drawOscilloscope(
             static_cast<float>(i)
             / static_cast<float>(pointCount - 1);
 
-        const float x =
-            area.getX() + t * area.getWidth();
+        const float x = area.getX() + t * area.getWidth();
 
-        const float signal =
-            std::sin(
-                t * 18.0f * juce::MathConstants<float>::pi
-            ) * std::exp(-t * 0.3f);
+        const float signal = std::sin(
+            t * 18.0f * juce::MathConstants<float>::pi)
+            * std::exp(-t * 0.3f);
 
         const float y =
             centreY - signal * area.getHeight() * 0.38f;
@@ -1672,7 +1822,7 @@ void MODTIONAudioProcessorEditor::drawOscilloscope(
 }
 
 // ============================================================
-// MODULATION
+// MODULATION PREVIEW
 // ============================================================
 
 void MODTIONAudioProcessorEditor::drawModulation(
@@ -1692,28 +1842,20 @@ void MODTIONAudioProcessorEditor::drawModulation(
             static_cast<float>(i)
             / static_cast<float>(pointCount - 1);
 
-        const float x =
-            area.getX() + t * area.getWidth();
+        const float x = area.getX() + t * area.getWidth();
 
         const float signal =
-            std::sin(
-                t * 6.0f * juce::MathConstants<float>::pi
-            )
-            * std::sin(
-                t * 1.5f * juce::MathConstants<float>::pi
-            );
+            std::sin(t * 6.0f * juce::MathConstants<float>::pi)
+            * std::sin(t * 1.5f * juce::MathConstants<float>::pi);
 
         const float secondSignal =
-            std::sin(
-                t * 12.0f * juce::MathConstants<float>::pi
-            ) * 0.35f;
+            std::sin(t * 12.0f * juce::MathConstants<float>::pi)
+            * 0.35f;
 
-        const float y =
-            area.getCentreY()
+        const float y = area.getCentreY()
             - signal * area.getHeight() * 0.4f;
 
-        const float secondY =
-            area.getCentreY()
+        const float secondY = area.getCentreY()
             - secondSignal * area.getHeight() * 0.4f;
 
         if (i == 0)
@@ -1739,75 +1881,112 @@ void MODTIONAudioProcessorEditor::drawModulation(
 }
 
 // ============================================================
-// ROUTING
+// LIVE ROUTING DISPLAY
 // ============================================================
 
 void MODTIONAudioProcessorEditor::drawRouting(
     juce::Graphics& g,
     const juce::Rectangle<float>& area)
 {
-    const juce::String names[] = {
-        "INPUT",
-        "MOD DIST",
-        "CLASSIC DIST",
-        "OUTPUT"
-    };
+    const int chainCount = audioProcessor.getChainSize();
+    const int visibleEffects = juce::jmin(chainCount, 5);
+    const int nodeCount = visibleEffects + 2;
 
-    const float boxWidth = 76.0f;
-    const float boxHeight = 35.0f;
-    const float gap = 22.0f;
+    const float boxWidth = visibleEffects > 3 ? 62.0f : 76.0f;
+    const float boxHeight = 32.0f;
+    const float gap = 9.0f;
 
     const float totalWidth =
-        boxWidth * 4.0f + gap * 3.0f;
+        boxWidth * static_cast<float>(nodeCount)
+        + gap * static_cast<float>(nodeCount - 1);
 
-    const float startX =
-        area.getCentreX() - totalWidth * 0.5f;
+    const float startX = area.getCentreX() - totalWidth * 0.5f;
+    const float y = area.getCentreY() - boxHeight * 0.5f;
 
-    const float y =
-        area.getCentreY() - boxHeight * 0.5f;
-
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < nodeCount; ++i)
     {
+        juce::String name;
+        bool active = true;
+
+        if (i == 0)
+        {
+            name = "INPUT";
+        }
+        else if (i == nodeCount - 1)
+        {
+            name = "OUTPUT";
+        }
+        else
+        {
+            modtion::EffectInstance entry;
+
+            if (audioProcessor.getChainEntry(i - 1, entry))
+            {
+                const auto* definition =
+                    modtion::definitionFor(entry.type);
+
+                name = definition != nullptr
+                    ? juce::String(definition->name)
+                    : juce::String("EFFECT");
+
+                active = entry.enabled;
+            }
+        }
+
         const float x =
             startX + static_cast<float>(i) * (boxWidth + gap);
 
         const juce::Rectangle<float> box(
-            x,
-            y,
-            boxWidth,
-            boxHeight
-        );
+            x, y, boxWidth, boxHeight);
 
-        g.setColour(juce::Colour(0xff3d2029));
+        g.setColour(
+            active
+                ? juce::Colour(0xff3d2029)
+                : juce::Colour(0xff191316));
+
         g.fillRoundedRectangle(box, 5.0f);
 
-        g.setColour(juce::Colour(0xffc45b6c));
+        g.setColour(
+            active
+                ? juce::Colour(0xffc45b6c)
+                : juce::Colour(0xff66545a));
+
         g.drawRoundedRectangle(box, 5.0f, 1.2f);
 
         g.setColour(juce::Colour(0xfff0e2e5));
-        g.setFont(juce::Font(8.0f, juce::Font::bold));
+        g.setFont(juce::Font(7.0f, juce::Font::bold));
 
         g.drawText(
-            names[i],
-            box,
-            juce::Justification::centred
-        );
+            name, box,
+            juce::Justification::centred,
+            true);
 
-        if (i < 3)
+        if (i < nodeCount - 1)
         {
-            const float lineStart = box.getRight() + 3.0f;
-            const float lineEnd = box.getRight() + gap - 3.0f;
-
             g.setColour(juce::Colour(0xffd45d70));
 
             g.drawLine(
-                lineStart,
+                box.getRight() + 1.0f,
                 box.getCentreY(),
-                lineEnd,
+                box.getRight() + gap - 1.0f,
                 box.getCentreY(),
-                2.0f
-            );
+                1.5f);
         }
+    }
+
+    if (chainCount > visibleEffects)
+    {
+        g.setColour(juce::Colour(0xffd6b7bd));
+        g.setFont(juce::Font(8.0f));
+
+        g.drawText(
+            "+" + juce::String(chainCount - visibleEffects)
+                + " MORE EFFECTS",
+            area.getX(),
+            area.getBottom() - 15.0f,
+            area.getWidth(),
+            12.0f,
+            juce::Justification::centred);
     }
 }
 
@@ -1830,15 +2009,9 @@ void MODTIONAudioProcessorEditor::drawVU(
     drawAnalogMeter(
         g,
         juce::Rectangle<float>(
-            meterX,
-            meterY,
-            meterWidth,
-            meterHeight
-        ),
-        displayPeakMono
-    );
+            meterX, meterY, meterWidth, meterHeight),
+        displayPeakMono);
 }
-
 // ============================================================
 // RESIZED
 // ============================================================
@@ -1850,7 +2023,7 @@ void MODTIONAudioProcessorEditor::resized()
         return juce::roundToInt(value * uiScale);
     };
 
-    auto setBounds = [&scaled](
+    const auto setBounds = [&scaled](
         juce::Component& component,
         float x,
         float y,
@@ -1861,27 +2034,33 @@ void MODTIONAudioProcessorEditor::resized()
             scaled(x),
             scaled(y),
             scaled(width),
-            scaled(height)
-        );
+            scaled(height));
     };
 
-    // Header
+    // --------------------------------------------------------
+    // HEADER
+    // --------------------------------------------------------
+
     titleLabel.setFont(
-        juce::Font(scaled(36.0f), juce::Font::bold)
-    );
+        juce::Font(scaled(36.0f), juce::Font::bold));
 
     manufacturerLabel.setFont(
-        juce::Font(scaled(12.0f))
-    );
+        juce::Font(scaled(12.0f)));
 
     setBounds(titleLabel, 80, 25, 840, 48);
     setBounds(manufacturerLabel, 80, 73, 840, 24);
 
-    // Display navigation
+    // --------------------------------------------------------
+    // DISPLAY NAVIGATION
+    // --------------------------------------------------------
+
     setBounds(previousPageButton, 185, 230, 38, 48);
     setBounds(nextPageButton, 777, 230, 38, 48);
 
-    // Scale buttons
+    // --------------------------------------------------------
+    // SCALE BUTTONS
+    // --------------------------------------------------------
+
     setBounds(scale50Button, 650, 32, 42, 25);
     setBounds(scale60Button, 696, 32, 42, 25);
     setBounds(scale70Button, 742, 32, 42, 25);
@@ -1889,112 +2068,160 @@ void MODTIONAudioProcessorEditor::resized()
     setBounds(scale90Button, 834, 32, 42, 25);
     setBounds(scale100Button, 880, 32, 48, 25);
 
-    // Pedal title labels
-    modTitleLabel.setFont(
-        juce::Font(scaled(20.0f), juce::Font::bold)
-    );
+    // --------------------------------------------------------
+    // MASTER BYPASS
+    // --------------------------------------------------------
 
-    clsTitleLabel.setFont(
-        juce::Font(scaled(20.0f), juce::Font::bold)
-    );
+    setBounds(masterBypassButton, 918, 42, 55, 55);
+    setBounds(masterBypassLabel, 912, 94, 68, 16);
 
-    setBounds(modTitleLabel, 75, 397, 395, 35);
-    setBounds(clsTitleLabel, 530, 397, 395, 35);
+    masterBypassLabel.setFont(
+        juce::Font(scaled(9.0f), juce::Font::bold));
 
-    // MOD DIST selectors
-    setBounds(modModeLabel, 78, 440, 175, 18);
-    setBounds(modModeBox, 78, 460, 175, 30);
+    // --------------------------------------------------------
+    // CHAIN STATUS AND MANAGEMENT
+    // --------------------------------------------------------
 
-    setBounds(modCharacterLabel, 265, 440, 175, 18);
-    setBounds(modCharacterBox, 265, 460, 175, 30);
+    setBounds(chainStatusLabel, 62, 395, 230, 20);
 
-    // CLASSIC DIST selectors
-    setBounds(clsModeLabel, 533, 440, 175, 18);
-    setBounds(clsModeBox, 533, 460, 175, 30);
+    chainStatusLabel.setFont(
+        juce::Font(scaled(10.0f), juce::Font::bold));
 
-    setBounds(clsCharacterLabel, 720, 440, 175, 18);
-    setBounds(clsCharacterBox, 720, 460, 175, 30);
+    setBounds(addModDistButton, 520, 394, 105, 22);
+    setBounds(addClassicDistButton, 630, 394, 125, 22);
+    setBounds(removeEffectButton, 760, 394, 65, 22);
+    setBounds(moveEffectUpButton, 830, 394, 48, 22);
+    setBounds(moveEffectDownButton, 883, 394, 58, 22);
 
-    // MOD DIST rotary controls
-    setBounds(modDriveLabel, 85, 500, 100, 20);
-    setBounds(modDriveSlider, 75, 520, 120, 130);
+    // --------------------------------------------------------
+    // TEN CHAIN SLOTS
+    // --------------------------------------------------------
 
-    setBounds(modMixLabel, 195, 500, 100, 20);
-    setBounds(modMixSlider, 185, 520, 120, 130);
+    constexpr float chainStartX = 57.0f;
+    constexpr float chainColumnWidth = 88.0f;
 
-    // CLASSIC DIST rotary controls
-    setBounds(clsDriveLabel, 540, 500, 100, 20);
-    setBounds(clsDriveSlider, 530, 520, 120, 130);
-
-    setBounds(clsMixLabel, 650, 500, 100, 20);
-    setBounds(clsMixSlider, 640, 520, 120, 130);
-
-    // MOD DIST footswitches
-    setBounds(modOnButton, 330, 510, 76, 76);
-    setBounds(modOnLabel, 330, 586, 76, 18);
-
-    setBounds(modBypassButton, 410, 510, 76, 76);
-    setBounds(modBypassLabel, 410, 586, 76, 18);
-
-    // CLASSIC DIST footswitches
-    setBounds(clsOnButton, 785, 510, 76, 76);
-    setBounds(clsOnLabel, 785, 586, 76, 18);
-
-    setBounds(clsBypassButton, 865, 510, 76, 76);
-    setBounds(clsBypassLabel, 865, 586, 76, 18);
-
-    // Scaled slider text boxes
-    const int textWidth = scaled(66.0f);
-    const int textHeight = scaled(20.0f);
-
-    for (auto* slider : {
-        &modDriveSlider,
-        &modMixSlider,
-        &clsDriveSlider,
-        &clsMixSlider
-    })
+    for (int i = 0; i < chainSlotCount; ++i)
     {
-        slider->setTextBoxStyle(
-            juce::Slider::TextBoxBelow,
-            false,
-            textWidth,
-            textHeight
-        );
+        const float x =
+            chainStartX + static_cast<float>(i) * chainColumnWidth;
+
+        const auto index = static_cast<std::size_t>(i);
+
+        setBounds(
+            chainSlotButtons[index],
+            x, 422, 82, 20);
+
+        setBounds(
+            chainEnableButtons[index],
+            x + 3.0f, 444, 76, 17);
+
+        setBounds(
+            chainMixSliders[index],
+            x + 5.0f, 463, 72, 12);
+
+        setBounds(
+            chainMixLabels[index],
+            x + 5.0f, 476, 72, 12);
+
+        chainSlotButtons[index].setFont(
+            juce::Font(scaled(8.0f), juce::Font::bold));
+
+        chainEnableButtons[index].setFont(
+            juce::Font(scaled(9.0f), juce::Font::bold));
+
+        chainMixLabels[index].setFont(
+            juce::Font(scaled(8.0f)));
     }
 
-    for (auto* label : {
-        &modDriveLabel,
-        &modMixLabel,
-        &clsDriveLabel,
-        &clsMixLabel
-    })
+    // --------------------------------------------------------
+    // SELECTED EFFECT INFORMATION
+    // --------------------------------------------------------
+
+    setBounds(
+        selectedEffectTitleLabel,
+        90, 513, 820, 22);
+
+    setBounds(
+        selectedEffectCategoryLabel,
+        90, 534, 820, 15);
+
+    setBounds(
+        selectedEffectDescriptionLabel,
+        90, 548, 820, 14);
+
+    selectedEffectTitleLabel.setFont(
+        juce::Font(scaled(15.0f), juce::Font::bold));
+
+    selectedEffectCategoryLabel.setFont(
+        juce::Font(scaled(9.0f), juce::Font::bold));
+
+    selectedEffectDescriptionLabel.setFont(
+        juce::Font(scaled(8.0f)));
+
+    // --------------------------------------------------------
+    // UNIVERSAL KNOBS
+    // --------------------------------------------------------
+
+    int visibleKnobCount = 0;
+
+    for (const auto& slider : universalKnobs)
     {
-        label->setFont(
-            juce::Font(scaled(13.0f), juce::Font::bold)
-        );
+        if (slider.isVisible())
+            ++visibleKnobCount;
     }
 
-    for (auto* label : {
-        &modModeLabel,
-        &modCharacterLabel,
-        &clsModeLabel,
-        &clsCharacterLabel
-    })
+    if (visibleKnobCount > 0)
     {
-        label->setFont(
-            juce::Font(scaled(11.0f), juce::Font::bold)
-        );
-    }
+        constexpr float left = 65.0f;
+        constexpr float right = 935.0f;
 
-    for (auto* label : {
-        &modOnLabel,
-        &modBypassLabel,
-        &clsOnLabel,
-        &clsBypassLabel
-    })
-    {
-        label->setFont(
-            juce::Font(scaled(10.0f), juce::Font::bold)
-        );
+        const float totalWidth = right - left;
+        const float columnWidth =
+            totalWidth / static_cast<float>(visibleKnobCount);
+
+        int visibleIndex = 0;
+
+        for (int i = 0; i < universalKnobCount; ++i)
+        {
+            const auto index = static_cast<std::size_t>(i);
+
+            if (!universalKnobs[index].isVisible())
+                continue;
+
+            const float centreX =
+                left + columnWidth
+                    * (static_cast<float>(visibleIndex) + 0.5f);
+
+            const float knobWidth =
+                juce::jmin(82.0f, columnWidth - 5.0f);
+
+            const float knobX = centreX - knobWidth * 0.5f;
+
+            setBounds(
+                universalKnobLabels[index],
+                knobX, 564, knobWidth, 17);
+
+            setBounds(
+                universalKnobs[index],
+                knobX, 580, knobWidth, 102);
+
+            setBounds(
+                universalKnobValueLabels[index],
+                knobX, 684, knobWidth, 15);
+
+            universalKnobLabels[index].setFont(
+                juce::Font(scaled(10.0f), juce::Font::bold));
+
+            universalKnobValueLabels[index].setFont(
+                juce::Font(scaled(9.0f)));
+
+            universalKnobs[index].setTextBoxStyle(
+                juce::Slider::NoTextBox,
+                false,
+                0,
+                0);
+
+            ++visibleIndex;
+        }
     }
 }
