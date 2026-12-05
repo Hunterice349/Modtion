@@ -1,7 +1,16 @@
+
 #pragma once
 
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
+
+#include <array>
+#include <memory>
+#include <cstdint>
+
+// ============================================================
+// ROTARY LOOK AND FEEL
+// ============================================================
 
 class MODTIONRotaryLookAndFeel : public juce::LookAndFeel_V4
 {
@@ -19,6 +28,10 @@ public:
     ) override;
 };
 
+// ============================================================
+// FOOTSWITCH LOOK AND FEEL
+// ============================================================
+
 class MODTIONFootswitchLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
@@ -31,6 +44,10 @@ public:
     ) override;
 };
 
+// ============================================================
+// LED BUTTON LOOK AND FEEL
+// ============================================================
+
 class MODTIONLedButtonLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
@@ -42,6 +59,10 @@ public:
         bool shouldDrawButtonAsDown
     ) override;
 };
+
+// ============================================================
+// MAIN EDITOR
+// ============================================================
 
 class MODTIONAudioProcessorEditor
     : public juce::AudioProcessorEditor,
@@ -58,8 +79,15 @@ public:
     void resized() override;
 
 private:
+    // --------------------------------------------------------
+    // DESIGN
+    // --------------------------------------------------------
+
     static constexpr int designWidth = 1000;
     static constexpr int designHeight = 760;
+
+    static constexpr int universalKnobCount = 10;
+    static constexpr int chainSlotCount = 10;
 
     enum class DisplayPage
     {
@@ -78,7 +106,7 @@ private:
     MODTIONLedButtonLookAndFeel ledButtonLookAndFeel;
 
     // --------------------------------------------------------
-    // MAIN HEADER AND DISPLAY
+    // MAIN HEADER
     // --------------------------------------------------------
 
     juce::Label titleLabel;
@@ -95,7 +123,81 @@ private:
     juce::TextButton scale100Button;
 
     // --------------------------------------------------------
-    // MOD DIST
+    // UNIVERSAL HARDWARE CONTROLS A-J
+    // --------------------------------------------------------
+
+    std::array<juce::Slider, universalKnobCount>
+        universalKnobs;
+
+    std::array<juce::Label, universalKnobCount>
+        universalKnobLabels;
+
+    std::array<juce::Label, universalKnobCount>
+        universalKnobValueLabels;
+
+    std::array<
+        std::unique_ptr<
+            juce::AudioProcessorValueTreeState::SliderAttachment
+        >,
+        universalKnobCount
+    > universalKnobAttachments;
+
+    // Current selected effect instance.
+    std::uint32_t selectedEffectId = 0;
+
+    int selectedChainIndex = -1;
+
+    // --------------------------------------------------------
+    // EFFECT CHAIN
+    // --------------------------------------------------------
+
+    std::array<juce::TextButton, chainSlotCount>
+        chainSlotButtons;
+
+    std::array<juce::ToggleButton, chainSlotCount>
+        chainEnableButtons;
+
+    std::array<juce::Slider, chainSlotCount>
+        chainMixSliders;
+
+    std::array<juce::Label, chainSlotCount>
+        chainMixLabels;
+
+    // --------------------------------------------------------
+    // CHAIN LIBRARY AND MANAGEMENT
+    // --------------------------------------------------------
+
+    juce::TextButton addModDistButton;
+    juce::TextButton addClassicDistButton;
+
+    juce::TextButton removeEffectButton;
+    juce::TextButton moveEffectUpButton;
+    juce::TextButton moveEffectDownButton;
+
+    juce::Label chainStatusLabel;
+
+    // --------------------------------------------------------
+    // SELECTED EFFECT DISPLAY
+    // --------------------------------------------------------
+
+    juce::Label selectedEffectTitleLabel;
+    juce::Label selectedEffectCategoryLabel;
+
+    juce::Label selectedEffectDescriptionLabel;
+
+    // --------------------------------------------------------
+    // MASTER CONTROLS
+    // --------------------------------------------------------
+
+    juce::TextButton masterBypassButton;
+    juce::Label masterBypassLabel;
+
+    // --------------------------------------------------------
+    // LEGACY MOD DIST CONTROLS
+    //
+    // Kept during the transition so the existing parameter
+    // attachments and DSP controls can be migrated safely.
+    // These are not intended to remain as permanent panels.
     // --------------------------------------------------------
 
     juce::Slider modDriveSlider;
@@ -142,7 +244,7 @@ private:
     > modBypassAttachment;
 
     // --------------------------------------------------------
-    // CLASSIC DIST
+    // LEGACY CLASSIC DIST CONTROLS
     // --------------------------------------------------------
 
     juce::Slider clsDriveSlider;
@@ -200,13 +302,61 @@ private:
     double lastMeterUpdateMs = 0.0;
 
     // --------------------------------------------------------
-    // METHODS
+    // TIMER AND DISPLAY NAVIGATION
     // --------------------------------------------------------
 
     void timerCallback() override;
 
     void setUiScale(float newScale);
     void changeDisplayPage(int direction);
+
+    // --------------------------------------------------------
+    // UNIVERSAL KNOB METHODS
+    // --------------------------------------------------------
+
+    void setupUniversalKnobs();
+
+    void clearUniversalKnobAttachments();
+
+    void assignUniversalKnobs(
+        modtion::EffectType effectType
+    );
+
+    void updateUniversalKnobLabels();
+
+    void updateSelectedEffectDisplay();
+
+    // --------------------------------------------------------
+    // CHAIN METHODS
+    // --------------------------------------------------------
+
+    void setupChainControls();
+
+    void refreshChainControls();
+
+    void selectChainEffect(int index);
+
+    void addChainEffect(
+        modtion::EffectType effectType
+    );
+
+    void removeSelectedEffect();
+
+    void moveSelectedEffect(int direction);
+
+    void setChainEffectEnabled(
+        int index,
+        bool enabled
+    );
+
+    void setChainEffectMix(
+        int index,
+        float mix
+    );
+
+    // --------------------------------------------------------
+    // EXISTING CONTROL SETUP
+    // --------------------------------------------------------
 
     void setupRotary(
         juce::Slider& slider,
