@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <JuceHeader.h>
@@ -144,6 +143,9 @@ private:
 
     // Current selected effect instance.
     std::uint32_t selectedEffectId = 0;
+
+    // Effect instance currently assigned to the universal knobs.
+    std::uint32_t assignedEffectId = 0;
 
     int selectedChainIndex = -1;
 
