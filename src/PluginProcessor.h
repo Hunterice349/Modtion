@@ -199,6 +199,66 @@ namespace modtion
             return true;
         }
 
+        void clear() noexcept
+        {
+            items.fill(EffectInstance {});
+            count = 0;
+            nextId = 1;
+        }
+
+        bool restore(
+            const EffectInstance* source,
+            std::size_t sourceCount) noexcept
+        {
+            if (source == nullptr && sourceCount > 0)
+                return false;
+
+            std::array<EffectInstance, maxEffects> restored {};
+            const auto safeCount =
+                juce::jmin(sourceCount, maxEffects);
+
+            for (std::size_t i = 0; i < safeCount; ++i)
+            {
+                const auto& entry = source[i];
+
+                if (entry.id == 0
+                    || definitionFor(entry.type) == nullptr
+                    || !std::isfinite(entry.mix))
+                {
+                    return false;
+                }
+
+                for (std::size_t j = 0; j < i; ++j)
+                {
+                    if (restored[j].id == entry.id)
+                        return false;
+                }
+
+                restored[i] = EffectInstance {
+                    entry.id,
+                    entry.type,
+                    entry.enabled,
+                    juce::jlimit(0.0f, 10.0f, entry.mix)
+                };
+            }
+
+            items = restored;
+            count = safeCount;
+
+            nextId = 1;
+
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                if (items[i].id >= nextId)
+                    nextId = items[i].id + 1;
+            }
+
+            if (nextId == 0)
+                nextId = 1;
+
+            return true;
+        }
+
     private:
         std::size_t indexOf(std::uint32_t id) const noexcept
         {
@@ -345,11 +405,8 @@ private:
 
     static constexpr int maxAudioChainEffects = 10;
 
-    // UI/message-thread model.
     modtion::ChainModel chainModel;
 
-    // Atomic snapshot read by the audio thread.
-    // No audio-thread access to ChainModel is permitted.
     std::array<std::atomic<int>, maxAudioChainEffects>
         audioChainTypes {};
 
@@ -361,7 +418,6 @@ private:
 
     std::atomic<int> audioChainCount { 0 };
 
-    // Smooths chain slot Mix changes.
     std::array<juce::LinearSmoothedValue<float>,
                maxAudioChainEffects> chainMixSmoothers;
 
@@ -441,14 +497,11 @@ private:
     // --------------------------------------------------------
 
     juce::AudioBuffer<float> dryBuffer;
-
-    // MOD DIST Pitch Pulse delay memory.
     juce::AudioBuffer<float> modDelayBuffer;
 
     int modDelayWritePosition = 0;
     double modLfoPhase = 0.0;
 
-    // Tone filter states.
     float modToneState[2] = { 0.0f, 0.0f };
     float classicToneState[2] = { 0.0f, 0.0f };
 
