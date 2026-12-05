@@ -1,4 +1,3 @@
-
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
@@ -438,7 +437,6 @@ void MODTIONAudioProcessor::prepareToPlay(
 
     publishChainSnapshot();
 }
-
 // ============================================================
 // RELEASE RESOURCES
 // ============================================================
@@ -634,7 +632,6 @@ static float processClassicDistSample(
         toneState,
         toneCoefficient);
 }
-
 // ============================================================
 // AUDIO PROCESSING
 // ============================================================
@@ -705,6 +702,14 @@ void MODTIONAudioProcessor::processBlock(
                 std::memory_order_relaxed));
     }
 
+    // Update chain Mix targets once per block. The smoother itself
+    // advances once per sample below, shared by every audio channel.
+    for (int slot = 0; slot < chainCount; ++slot)
+    {
+        const auto index = static_cast<std::size_t>(slot);
+        chainMixSmoothers[index].setTargetValue(chainMixTargets[index]);
+    }
+
     // --------------------------------------------------------
     // Global controls.
     // --------------------------------------------------------
@@ -771,7 +776,6 @@ void MODTIONAudioProcessor::processBlock(
 
     if (masterOutputParam)
         masterOutputSmoother.setTargetValue(masterOutputParam->load());
-
     // --------------------------------------------------------
     // Effect switches and selectors.
     // --------------------------------------------------------
@@ -867,13 +871,15 @@ void MODTIONAudioProcessor::processBlock(
             const float rawMasterOut = masterOutputSmoother.getNextValue();
             const float sMasterOutput = clamp01(rawMasterOut / 10.0f);
 
-            // Update per-slot Mix smoothers.
+            // Advance each slot Mix smoother exactly once per sample.
+            // Both stereo channels then use the same interpolated value.
+            std::array<float, maxAudioChainEffects> slotMixValues {};
+
             for (int slot = 0; slot < chainCount; ++slot)
             {
                 const auto index = static_cast<std::size_t>(slot);
-
-                chainMixSmoothers[index].setTargetValue(
-                    chainMixTargets[index]);
+                slotMixValues[index] =
+                    chainMixSmoothers[index].getNextValue();
             }
 
             const float lfoRate =
@@ -915,8 +921,7 @@ void MODTIONAudioProcessor::processBlock(
                     if (!chainEnabled[index])
                         continue;
 
-                    const float slotMix =
-                        chainMixSmoothers[index].getNextValue();
+                    const float slotMix = slotMixValues[index];
 
                     if (slotMix <= 0.00001f)
                         continue;
@@ -1045,7 +1050,6 @@ void MODTIONAudioProcessor::processBlock(
     outputPeakLeft.store(leftPeak, std::memory_order_relaxed);
     outputPeakRight.store(rightPeak, std::memory_order_relaxed);
 }
-
 // ============================================================
 // EDITOR
 // ============================================================
@@ -1140,8 +1144,42 @@ void MODTIONAudioProcessor::changeProgramName(
 void MODTIONAudioProcessor::getStateInformation(
     juce::MemoryBlock& destData)
 {
+    auto state = apvts.copyState();
+
+    juce::ValueTree chainState("EFFECT_CHAIN");
+
+    for (int i = 0; i < getChainSize(); ++i)
+    {
+        modtion::EffectInstance entry;
+
+        if (!getChainEntry(i, entry))
+            continue;
+
+        juce::ValueTree effectState("EFFECT");
+        effectState.setProperty(
+            "id",
+            static_cast<juce::int64>(entry.id),
+            nullptr);
+        effectState.setProperty(
+            "type",
+            static_cast<int>(entry.type),
+            nullptr);
+        effectState.setProperty(
+            "enabled",
+            entry.enabled,
+            nullptr);
+        effectState.setProperty(
+            "mix",
+            entry.mix,
+            nullptr);
+
+        chainState.addChild(effectState, -1, nullptr);
+    }
+
+    state.addChild(chainState, -1, nullptr);
+
     juce::MemoryOutputStream stream(destData, true);
-    apvts.state.writeToStream(stream);
+    state.writeToStream(stream);
 }
 
 void MODTIONAudioProcessor::setStateInformation(
@@ -1159,11 +1197,86 @@ void MODTIONAudioProcessor::setStateInformation(
     auto restoredState =
         juce::ValueTree::readFromStream(stream);
 
-    if (restoredState.isValid()
-        && restoredState.hasType(apvts.state.getType()))
+    if (!restoredState.isValid()
+        || !restoredState.hasType(apvts.state.getType()))
     {
-        apvts.replaceState(restoredState);
+        return;
     }
+
+    const auto chainState =
+        restoredState.getChildWithName("EFFECT_CHAIN");
+
+    if (chainState.isValid())
+    {
+        constexpr auto maxSavedEffects =
+            modtion::ChainModel::maxEffects;
+
+        std::array<modtion::EffectInstance, maxSavedEffects> restoredEffects {};
+        bool validChain = chainState.getNumChildren()
+            <= static_cast<int>(maxSavedEffects);
+
+        const int effectCount = validChain
+            ? chainState.getNumChildren()
+            : 0;
+
+        for (int i = 0; validChain && i < effectCount; ++i)
+        {
+            const auto effectState = chainState.getChild(i);
+
+            if (!effectState.hasType("EFFECT"))
+            {
+                validChain = false;
+                break;
+            }
+
+            const auto idValue = effectState.getProperty("id", 0);
+            const auto typeValue = effectState.getProperty("type", -1);
+            const auto enabledValue =
+                effectState.getProperty("enabled", true);
+            const auto mixValue = effectState.getProperty("mix", 10.0f);
+
+            const auto id = static_cast<std::uint32_t>(
+                static_cast<juce::int64>(idValue));
+
+            const int type = static_cast<int>(typeValue);
+            const float mix = static_cast<float>(mixValue);
+
+            if (id == 0
+                || type < 0
+                || type >= static_cast<int>(modtion::effectLibrary.size())
+                || !std::isfinite(mix))
+            {
+                validChain = false;
+                break;
+            }
+
+            restoredEffects[static_cast<std::size_t>(i)] =
+                modtion::EffectInstance {
+                    id,
+                    static_cast<modtion::EffectType>(type),
+                    static_cast<bool>(enabledValue),
+                    juce::jlimit(0.0f, 10.0f, mix)
+                };
+        }
+
+        if (validChain
+            && chainModel.restore(
+                restoredEffects.data(),
+                static_cast<std::size_t>(effectCount)))
+        {
+            publishChainSnapshot();
+        }
+    }
+
+    // Keep the custom chain node out of APVTS parameter state.
+    auto parameterState = restoredState.createCopy();
+    const int chainIndex =
+        parameterState.indexOf(parameterState.getChildWithName("EFFECT_CHAIN"));
+
+    if (chainIndex >= 0)
+        parameterState.removeChild(chainIndex, nullptr);
+
+    apvts.replaceState(parameterState);
 }
 
 // ============================================================
