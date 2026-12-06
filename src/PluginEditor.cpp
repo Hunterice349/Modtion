@@ -1,4 +1,3 @@
-
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -1056,6 +1055,15 @@ void MODTIONAudioProcessorEditor::setupChainControls()
     {
         moveSelectedEffect(1);
     };
+}
+    {
+        moveSelectedEffect(-1);
+    };
+
+    moveEffectDownButton.onClick = [this]
+    {
+        moveSelectedEffect(1);
+    };
 
     chainStatusLabel.setText(
         "EFFECT CHAIN  /  0 OF 10",
@@ -1799,7 +1807,6 @@ void MODTIONAudioProcessorEditor::drawWaveform(
 // ============================================================
 // OSCILLOSCOPE PREVIEW
 // ============================================================
-
 void MODTIONAudioProcessorEditor::drawOscilloscope(
     juce::Graphics& g,
     const juce::Rectangle<float>& area)
@@ -2156,7 +2163,6 @@ void MODTIONAudioProcessorEditor::resized()
         chainMixLabels[index].setFont(
             juce::Font(scaled(8.0f)));
     }
-
     // --------------------------------------------------------
     // SELECTED EFFECT INFORMATION
     // --------------------------------------------------------
