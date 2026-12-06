@@ -1055,15 +1055,6 @@ void MODTIONAudioProcessorEditor::setupChainControls()
     {
         moveSelectedEffect(1);
     };
-}
-    {
-        moveSelectedEffect(-1);
-    };
-
-    moveEffectDownButton.onClick = [this]
-    {
-        moveSelectedEffect(1);
-    };
 
     chainStatusLabel.setText(
         "EFFECT CHAIN  /  0 OF 10",
@@ -2154,15 +2145,13 @@ void MODTIONAudioProcessorEditor::resized()
             chainMixLabels[index],
             x + 5.0f, 476, 72, 12);
 
-        chainSlotButtons[index].setFont(
-            juce::Font(scaled(8.0f), juce::Font::bold));
-
-        chainEnableButtons[index].setFont(
-            juce::Font(scaled(9.0f), juce::Font::bold));
+        // TextButton and ToggleButton do not expose setFont().
+        // Their default LookAndFeel font is retained.
 
         chainMixLabels[index].setFont(
             juce::Font(scaled(8.0f)));
     }
+
     // --------------------------------------------------------
     // SELECTED EFFECT INFORMATION
     // --------------------------------------------------------
